@@ -1,0 +1,140 @@
+﻿@model IEnumerable<SupplierDto>
+@{
+    ViewData["Title"] = "الموردون";
+}
+
+<style>
+    body {
+        background-color: #f0f4ff;
+        color: #111111;
+    }
+
+    .sidebar-custom {
+        background-color: #1e3a8a;
+    }
+
+        .sidebar-custom .nav-link {
+            color: #bfdbfe !important;
+            border-radius: 8px;
+        }
+
+            .sidebar-custom .nav-link:hover,
+            .sidebar-custom .nav-link.active {
+                background-color: #2563eb !important;
+                color: #ffffff !important;
+            }
+
+    .card-bordered {
+        border: 1px solid #bfdbfe !important;
+        border-radius: 12px;
+        background-color: #ffffff;
+    }
+
+    #supplierTableContainer thead tr {
+        background-color: #1d4ed8;
+        color: #ffffff;
+    }
+
+    #supplierTableContainer tbody tr {
+        background-color: #eff6ff;
+        color: #1e3a8a;
+    }
+
+        #supplierTableContainer tbody tr:hover td {
+            background-color: #dbeafe;
+        }
+
+    .table-row-spacing tr {
+        border-bottom: 8px solid #f0f4ff;
+    }
+</style>
+
+<div class="d-flex" style="min-height:100vh;">
+
+    <div class="sidebar-custom p-3" style="width:220px; min-height:100vh; background-color: #f8f9fa; border-left: 1px solid #dee2e6;">
+    <h5 class="text-secondary mb-4">القائمة الرئيسية</h5>
+    <ul class="nav nav-pills flex-column">
+        <li class="nav-item mb-2">
+            <a asp-controller="Customers" asp-action="Index" class="nav-link text-dark shadow-sm bg-white">
+                <i class="bi bi-people me-2"></i> العملاء
+            </a>
+        </li>
+        <li class="nav-item mb-2">
+            <a asp-controller="Suppliers" asp-action="Index" class="nav-link text-dark shadow-sm bg-white">
+                <i class="bi bi-truck me-2"></i> الموردين
+            </a>
+        </li>
+        <li class="nav-item mb-2">
+            <a asp-controller="Employees" asp-action="Index" class="nav-link text-dark shadow-sm bg-white">
+                <i class="bi bi-person-badge me-2"></i> الموظفين
+            </a>
+        </li>
+    </ul>
+</div>
+
+    <div class="flex-grow-1 p-4" style="background-color:#eff6ff;">
+
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h4 class="fw-bold">قائمة الموردين</h4>
+            <a asp-action="Create" class="btn btn-primary">
+                <i class="bi bi-plus-lg me-1"></i> إضافة مورد جديد
+            </a>
+        </div>
+
+        <div class="card-bordered p-3 mb-3">
+            <input type="text" id="supplierSearch" class="form-control border-dark" placeholder="ابحث عن مورد بالاسم أو رقم الهاتف..." />
+        </div>
+
+        <div class="card-bordered p-0 overflow-hidden" id="supplierTableContainer">
+            <table class="table table-bordered table-row-spacing mb-0">
+                <thead>
+                    <tr class="text-center">
+                        <th>الاسم</th>
+                        <th>اسم الشركة</th>
+                        <th>رقم التلفون</th>
+                        <th>الرصيد الحالي</th>
+                        <th>الإجراءات</th>
+                    </tr>
+                </thead>
+                <tbody class="text-center">
+                    @foreach (var supplier in Model)
+                    {
+                        <tr>
+                            <td class="fw-semibold">@supplier.Name</td>
+                            <td>@(supplier.CompanyName ?? "—")</td>
+                            <td>@(supplier.PhoneNumber ?? "—")</td>
+                            <td class="fw-bold text-primary">@supplier.CurrentBalance.ToString("N2")</td>
+                            <td>
+                                <a asp-action="AccountStatement" asp-route-id="@supplier.Id" class="btn btn-sm btn-info text-white me-1">
+                                    <i class="bi bi-file-earmark-text me-1"></i> كشف حساب
+                                </a>
+                                <a asp-action="ProcessPayment" asp-route-id="@supplier.Id" class="btn btn-sm btn-success me-1">
+                                    <i class="bi bi-cash-coin me-1"></i> سداد
+                                </a>
+                                <a asp-action="Edit" asp-route-id="@supplier.Id" class="btn btn-sm btn-warning me-1">
+                                    <i class="bi bi-pencil me-1"></i> تعديل
+                                </a>
+                                <a asp-action="Delete" asp-route-id="@supplier.Id" class="btn btn-sm btn-danger">
+                                    <i class="bi bi-trash me-1"></i> حذف
+                                </a>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        $(document).ready(function () {
+            $("#supplierSearch").on("keyup", function () {
+                var value = $(this).val().toLowerCase();
+                $("#supplierTableContainer tbody tr").filter(function () {
+                    $(this).toggle($(this).text().toLowerCase().indexOf(value) > -1);
+                });
+            });
+        });
+    </script>
+}

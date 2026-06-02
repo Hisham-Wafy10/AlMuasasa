@@ -1,0 +1,310 @@
+@model AlMuasasa.Application.Features.Dashboard.DashboardDto
+@{
+    ViewData["Title"] = "لوحة التحكم";
+}
+
+<style>
+    .dashboard-card {
+        border: none;
+        border-radius: 12px;
+        box-shadow: 0 2px 12px rgba(0,0,0,0.08);
+        transition: transform 0.2s;
+    }
+    .dashboard-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 16px rgba(0,0,0,0.12);
+    }
+    .card-header-custom {
+        border-radius: 12px 12px 0 0 !important;
+        padding: 16px 20px;
+    }
+    .invoice-row {
+        cursor: pointer;
+        transition: background-color 0.15s;
+    }
+    .invoice-row:hover {
+        background-color: #f0f4ff !important;
+    }
+    .stock-alert-row {
+        transition: background-color 0.15s;
+    }
+    .stock-alert-row:hover {
+        background-color: #fff3cd !important;
+    }
+    .badge-remaining {
+        font-size: 0.85rem;
+        padding: 6px 10px;
+    }
+    .empty-state {
+        text-align: center;
+        padding: 40px 20px;
+        color: #6c757d;
+    }
+    .empty-state i {
+        font-size: 3rem;
+        margin-bottom: 12px;
+        opacity: 0.4;
+    }
+    .total-remaining {
+        font-weight: 700;
+        color: #dc3545;
+    }
+
+    /* Quick Action Cards */
+    .quick-action-card {
+        border: none;
+        border-radius: 16px;
+        box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+        transition: all 0.3s ease;
+        cursor: pointer;
+        text-decoration: none;
+        color: inherit;
+        display: block;
+        overflow: hidden;
+        position: relative;
+    }
+    .quick-action-card:hover {
+        transform: translateY(-4px);
+        box-shadow: 0 8px 30px rgba(0,0,0,0.15);
+        color: inherit;
+    }
+    .quick-action-card .card-body {
+        padding: 24px;
+        position: relative;
+        z-index: 2;
+    }
+    .quick-action-card .icon-wrapper {
+        width: 56px;
+        height: 56px;
+        border-radius: 14px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin-bottom: 16px;
+        background: rgba(255,255,255,0.9);
+        box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    }
+    .quick-action-card .icon-wrapper i {
+        font-size: 1.5rem;
+    }
+    .quick-action-card .card-title {
+        font-size: 1.1rem;
+        font-weight: 600;
+        margin-bottom: 4px;
+        color: #2d3436;
+    }
+    .quick-action-card .card-subtitle {
+        font-size: 0.85rem;
+        color: #636e72;
+        display: flex;
+        align-items: center;
+        gap: 4px;
+    }
+    .quick-action-card .card-subtitle i {
+        font-size: 0.75rem;
+    }
+
+    /* Gradient backgrounds */
+    .gradient-sales {
+        background: linear-gradient(135deg, #a8edea 0%, #fed6e3 100%);
+    }
+    .gradient-employees {
+        background: linear-gradient(135deg, #d4fc79 0%, #96e6a1 100%);
+    }
+    .gradient-datetime {
+        background: linear-gradient(135deg, #fbc2eb 0%, #a6c1ee 100%);
+    }
+
+    /* DateTime Card Specific */
+    .datetime-card .card-body {
+        text-align: center;
+        padding: 20px;
+    }
+    .datetime-card .day-name {
+        font-size: 1rem;
+        font-weight: 600;
+        color: #2d3436;
+        margin-bottom: 4px;
+    }
+    .datetime-card .date-text {
+        font-size: 0.9rem;
+        color: #636e72;
+        margin-bottom: 8px;
+    }
+    .datetime-card .time-text {
+        font-size: 2rem;
+        font-weight: 700;
+        color: #2d3436;
+        letter-spacing: 1px;
+    }
+    .datetime-card .time-period {
+        font-size: 1rem;
+        font-weight: 500;
+        color: #636e72;
+        margin-right: 4px;
+    }
+</style>
+
+<div class="container-fluid py-4" dir="rtl">
+    <h3 class="fw-bold text-primary mb-4">
+        <i class="bi bi-speedometer2 me-2"></i>لوحة التحكم
+    </h3>
+
+    @* القسم الأول: كروت الإجراءات السريعة *@
+    <div class="row g-4 mb-4">
+        @* كارت التاريخ والوقت *@
+        <div class="col-lg-4">
+            <div class="card quick-action-card gradient-datetime datetime-card">
+                <div class="card-body">
+                    <div class="day-name" id="dayName">...</div>
+                    <div class="date-text" id="dateText">...</div>
+                    <div>
+                        <span class="time-text" id="timeText">--:--</span>
+                        <span class="time-period" id="timePeriod">--</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        @* كارت الموظفين *@
+        <div class="col-lg-4">
+            <a href="@Url.Action("Index", "Employees")" class="quick-action-card gradient-employees">
+                <div class="card-body">
+                    <div class="icon-wrapper">
+                        <i class="bi bi-people-fill text-success"></i>
+                    </div>
+                    <div class="card-title">إدارة الموظفين</div>
+                    <div class="card-subtitle">
+                        عرض الكل
+                        <i class="bi bi-arrow-left"></i>
+                    </div>
+                </div>
+            </a>
+        </div>
+
+        @* كارت إنشاء فاتورة مبيعات *@
+        <div class="col-lg-4">
+            <a href="@Url.Action("Create", "SalesInvoices")" class="quick-action-card gradient-sales">
+                <div class="card-body">
+                    <div class="icon-wrapper">
+                        <i class="bi bi-file-earmark-plus-fill text-primary"></i>
+                    </div>
+                    <div class="card-title">إنشاء فاتورة مبيعات</div>
+                    <div class="card-subtitle">
+                        فاتورة جديدة
+                        <i class="bi bi-arrow-left"></i>
+                    </div>
+                </div>
+            </a>
+        </div>
+    </div>
+
+    @* القسم الثاني: تنبيهات المخزون *@
+    <div class="row">
+        <div class="col-12">
+            <div class="card dashboard-card">
+                <div class="card-header-custom bg-warning text-dark d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0">
+                        <i class="bi bi-exclamation-triangle me-2"></i>تنبيهات المخزون - أقل 10 منتجات
+                    </h5>
+                    @if (Model.LowStockProducts.Any())
+                    {
+                        <span class="badge bg-danger fs-6">
+                            @Model.LowStockProducts.Count منتج
+                        </span>
+                    }
+                </div>
+                <div class="card-body p-0">
+                    @if (Model.LowStockProducts.Any())
+                    {
+                        <div class="table-responsive">
+                            <table class="table table-hover mb-0 align-middle">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th style="width: 60px;">#</th>
+                                        <th>اسم المنتج</th>
+                                        <th>المخزون الحالي</th>
+                                        <th>الحد الأدنى</th>
+                                        <th>النقص</th>
+                                        <th>الحالة</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @{ int row = 1; }
+                                    @foreach (var product in Model.LowStockProducts)
+                                    {
+                                        <tr class="stock-alert-row">
+                                            <td class="text-muted fw-bold">@row</td>
+                                            <td class="fw-bold">@product.ProductName</td>
+                                            <td>
+                                                @if (product.CurrentStock <= 0)
+                                                {
+                                                    <span class="badge bg-danger">@product.CurrentStock</span>
+                                                }
+                                                else
+                                                {
+                                                    <span class="badge bg-warning text-dark">@product.CurrentStock</span>
+                                                }
+                                            </td>
+                                            <td>@product.MinStockLevel</td>
+                                            <td class="text-danger fw-bold">-@product.Shortage</td>
+                                            <td>
+                                                @if (product.CurrentStock <= 0)
+                                                {
+                                                    <span class="badge bg-danger">نفذ من المخزون</span>
+                                                }
+                                                else
+                                                {
+                                                    <span class="badge bg-warning text-dark">قرب النفاذ</span>
+                                                }
+                                            </td>
+                                        </tr>
+                                        row++;
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="empty-state">
+                            <i class="bi bi-box-seam d-block text-success"></i>
+                            <p class="mb-0">جميع المنتجات متوفرة بالمخزون</p>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        function updateDateTime() {
+            const now = new Date();
+
+            const days = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+            const dayName = days[now.getDay()];
+
+            const day = String(now.getDate()).padStart(2, '0');
+            const month = String(now.getMonth() + 1).padStart(2, '0');
+            const year = now.getFullYear();
+            const dateText = `${day}/${month}/${year}`;
+
+            let hours = now.getHours();
+            const minutes = String(now.getMinutes()).padStart(2, '0');
+            const period = hours >= 12 ? 'م' : 'ص';
+            hours = hours % 12;
+            hours = hours ? hours : 12;
+            const timeText = `${String(hours).padStart(2, '0')}:${minutes}`;
+
+            document.getElementById('dayName').textContent = dayName;
+            document.getElementById('dateText').textContent = dateText;
+            document.getElementById('timeText').textContent = timeText;
+            document.getElementById('timePeriod').textContent = period;
+        }
+
+        updateDateTime();
+        setInterval(updateDateTime, 1000);
+    </script>
+}

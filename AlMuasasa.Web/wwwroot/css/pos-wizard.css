@@ -1,0 +1,64 @@
+﻿/* كروت المنتجات */
+.prod-card {
+    border: 1px solid #dee2e6;
+    border-radius: 10px;
+    padding: 10px 8px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.18s;
+    background: #fff;
+    font-size: 0.82rem;
+}
+
+    .prod-card:hover {
+        border-color: #0d6efd;
+        transform: translateY(-2px);
+        box-shadow: 0 4px 12px rgba(13,110,253,0.12);
+    }
+
+/* شجرة التصنيفات */
+#categoryTree .jstree-anchor {
+    color: #333 !important;
+    text-decoration: none !important;
+    font-size: 0.88rem;
+    font-weight: 500;
+}
+
+#categoryTree .jstree-hovered {
+    background: #e8f0fe !important;
+    border-radius: 4px;
+    box-shadow: none !important;
+}
+
+#categoryTree .jstree-clicked {
+    background: #0d6efd !important;
+    color: #fff !important;
+    border-radius: 4px;
+    box-shadow: none !important;
+}
+
+.jstree-default .jstree-icon {
+    color: #ffc107;
+}
+
+.jstree-default .jstree-node {
+    background: none !important;
+}
+
+/* Scrollbar */
+.overflow-auto::-webkit-scrollbar {
+    width: 5px;
+}
+
+.overflow-auto::-webkit-scrollbar-track {
+    background: #f1f1f1;
+}
+
+.overflow-auto::-webkit-scrollbar-thumb {
+    background: #c1c1c1;
+    border-radius: 4px;
+}
+
+    .overflow-auto::-webkit-scrollbar-thumb:hover {
+        background: #adb5bd;
+    }

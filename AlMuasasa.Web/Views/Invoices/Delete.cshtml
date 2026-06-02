@@ -1,0 +1,99 @@
+@model AlMuasasa.Domain.Entities.Invoice
+@{
+    ViewData["Title"] = "حذف فاتورة";
+}
+
+@Html.AntiForgeryToken()
+
+<div class="container py-5" dir="rtl">
+    <div class="row justify-content-center">
+        <div class="col-md-6">
+            <div class="card border-danger shadow-sm">
+                <div class="card-header bg-danger text-white text-center fw-bold py-3">
+                    <i class="bi bi-exclamation-triangle-fill me-2"></i> تأكيد حذف الفاتورة
+                </div>
+                <div class="card-body p-4">
+                    <div class="alert alert-warning text-center mb-4">
+                        <i class="bi bi-info-circle-fill me-2"></i>
+                        تنبيه: يمكن حذف الفواتير ذات الحالة <strong>"مسودة (Draft)"</strong> فقط.
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">رقم الفاتورة:</label>
+                        <div class="form-control bg-light">@Model.Id.ToString().PadLeft(6, '0')</div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">التاريخ:</label>
+                        <div class="form-control bg-light">@Model.InvoiceDate.ToString("yyyy-MM-dd")</div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">العميل / المورد:</label>
+                        <div class="form-control bg-light">@(Model.Customer?.Name ?? Model.Supplier?.Name ?? "غير محدد")</div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">الحالة:</label>
+                        <div class="form-control bg-light @(Model.Status == AlMuasasa.Domain.Common.InvoiceStatus.Draft ? "text-warning" : "text-success")">
+                            @(Model.Status == AlMuasasa.Domain.Common.InvoiceStatus.Draft ? "مسودة" : "نهائية")
+                        </div>
+                    </div>
+                    <div class="mb-4">
+                        <label class="form-label fw-bold">الإجمالي:</label>
+                        <div class="form-control bg-light text-primary fw-bold">@Model.TotalAmount.ToString("N2") ج.م</div>
+                    </div>
+
+                    <div class="d-grid gap-2 d-md-flex justify-content-md-end">
+                        <a asp-action="Index" class="btn btn-secondary px-4">إلغاء</a>
+                        <button id="btnConfirmDelete" class="btn btn-danger px-4 fw-bold">
+                            <i class="bi bi-trash-fill me-2"></i> تأكيد الحذف
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/lib/sweetalert2/sweetalert2.all.min.js"></script>
+    <script>
+        $(document).ready(function () {
+            $('#btnConfirmDelete').on('click', async function () {
+                const confirm = await Swal.fire({
+                    title: 'هل أنت متأكد؟',
+                    text: "لن تتمكن من استرجاع هذه الفاتورة بعد الحذف!",
+                    icon: 'warning',
+                    showCancelButton: true,
+                    confirmButtonColor: '#dc3545',
+                    cancelButtonColor: '#6c757d',
+                    confirmButtonText: 'نعم، احذفها',
+                    cancelButtonText: 'إلغاء'
+                });
+
+                if (!confirm.isConfirmed) return;
+
+                const $btn = $(this);
+                $btn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm"></span> جاري الحذف...');
+
+                try {
+                    const token = document.querySelector('input[name="__RequestVerificationToken"]')?.value || '';
+                    const response = await fetch('@Url.Action("Delete", "Invoices", new { id = Model.Id })', {
+                        method: 'POST',
+                        headers: { 'RequestVerificationToken': token }
+                    });
+
+                    const data = await response.json();
+                    if (data.success) {
+                        await Swal.fire('تم الحذف!', data.message, 'success');
+                        window.location.href = '@Url.Action("Index", "Invoices")';
+                    } else {
+                        Swal.fire('فشل الحذف', data.message, 'error');
+                        $btn.prop('disabled', false).html('<i class="bi bi-trash-fill me-2"></i> تأكيد الحذف');
+                    }
+                } catch (err) {
+                    Swal.fire('خطأ', 'حدث خطأ في الاتصال بالخادم', 'error');
+                    $btn.prop('disabled', false).html('<i class="bi bi-trash-fill me-2"></i> تأكيد الحذف');
+                }
+            });
+        });
+    </script>
+}

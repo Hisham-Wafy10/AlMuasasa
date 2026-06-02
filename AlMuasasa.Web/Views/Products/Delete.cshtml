@@ -1,0 +1,196 @@
+﻿@model AlMuasasa.Application.Features.Products.DTOs.ProductDto
+@{
+    ViewData["Title"] = " حذف المنتج";
+}
+
+<div class="container-fluid py-4">
+    <!-- Header -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2><i class="bi bi-trash"></i> تأكيد حذف المنتج</h2>
+        <a asp-action="Index" class="btn btn-secondary">
+            <i class="bi bi-arrow-left"></i> عودة للقائمة
+        </a>
+    </div>
+
+    <!-- Warning Card -->
+    <div class="card shadow-sm border-danger">
+        <div class="card-header bg-danger text-white">
+            <h5 class="mb-0"><i class="bi bi-exclamation-triangle"></i> تحذير هام</h5>
+        </div>
+        <div class="card-body">
+            <div class="alert alert-warning">
+                <i class="bi bi-exclamation-circle"></i>
+                <strong>تنبيه:</strong> هذا الإجراء لا يمكن التراجع عنه. يرجى التأكد من رغبتك في حذف هذا المنتج نهائياً.
+            </div>
+
+            <!-- Product Info -->
+            <div class="row mb-4">
+                <div class="col-md-6">
+                    <h6 class="fw-bold">بيانات المنتج:</h6>
+                    <table class="table table-borderless table-sm">
+                        <tr>
+                            <td class="text-muted">اسم المنتج:</td>
+                            <td class="fw-bold">@Model.Name</td>
+                        </tr>
+                        
+                        <tr>
+                            <td class="text-muted">التصنيف:</td>
+                            <td>@(Model.CategoryName ?? "بدون تصنيف")</td>
+                        </tr>
+                        <tr>
+                            <td class="text-muted">الحالة:</td>
+                            <td>
+                                <span class="badge bg-@(Model.IsActive ? "success" : "secondary")">
+                                    @(Model.IsActive ? "نشط" : "غير نشط")
+                                </span>
+                            </td>
+                        </tr>
+                    </table>
+                </div>
+                <div class="col-md-6">
+                    <h6 class="fw-bold">بيانات المخزون:</h6>
+                    <table class="table table-borderless table-sm">
+                        <tr>
+                            <td class="text-muted">الكمية الحالية:</td>
+                            <td class="fw-bold">@Model.StockQuantity @Model.Unit</td>
+                        </tr>
+                        <tr>
+                            <td class="text-muted">سعر البيع:</td>
+                            <td>@Model.StandardListPrice.ToString("N2") ر.س</td>
+                        </tr>
+                        <tr>
+                            <td class="text-muted">تاريخ الإضافة:</td>
+@*                             <td>@Model.C.ToString("yyyy/MM/dd")</td>
+ *@                        </tr>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Related Data Warning -->
+            @if (ViewBag.HasRelatedInvoices == true)
+            {
+                <div class="alert alert-danger">
+                    <i class="bi bi-lock"></i>
+                    <strong>لا يمكن حذف هذا المنتج!</strong>
+                    <br />
+                    يوجد @(ViewBag.RelatedInvoicesCount ?? 0) بند فاتورة مرتبط بهذا المنتج.
+                    <br />
+                    <small>يمكنك تعطيل المنتج بدلاً من حذفه، أو حذف الفواتير المرتبطة أولاً.</small>
+                </div>
+
+                <!-- Alternative: Soft Delete -->
+                <div class="alert alert-info">
+                    <i class="bi bi-info-circle"></i>
+                    <strong>البديل الموصى به:</strong> تعطيل المنتج بدلاً من حذفه
+                    <br />
+                    <small>سيظل المنتج محفوظاً في النظام ولكن لن يظهر في الفواتير الجديدة.</small>
+                </div>
+
+                <form asp-action="Delete" asp-route-id="@Model.Id" method="post" class="d-inline">
+                    <input type="hidden" name="Permanent" value="false" />
+                    <button type="submit" class="btn btn-warning">
+                        <i class="bi bi-x-circle"></i> تعطيل المنتج (حذف ناعم)
+                    </button>
+                </form>
+            }
+            else
+            {
+                <!-- Delete Options -->
+                <div class="alert alert-info">
+                    <i class="bi bi-info-circle"></i>
+                    <strong>معلومات:</strong> لا توجد فواتير مرتبطة بهذا المنتج. يمكنك الحذف بأمان.
+                </div>
+
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="card border-warning">
+                            <div class="card-body">
+                                <h6 class="card-title fw-bold"><i class="bi bi-toggle-off"></i> حذف ناعم (موصى به)</h6>
+                                <p class="card-text text-muted small">
+                                    سيتم تعطيل المنتج فقط. يمكن استعادته لاحقاً. لن يظهر في الفواتير الجديدة.
+                                </p>
+                                <form asp-action="Delete" asp-route-id="@Model.Id" method="post">
+                                    <input type="hidden" name="Permanent" value="false" />
+                                    <button type="submit" class="btn btn-warning w-100">
+                                        <i class="bi bi-toggle-off"></i> تعطيل المنتج
+                                    </button>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="card border-danger">
+                            <div class="card-body">
+                                <h6 class="card-title fw-bold"><i class="bi bi-trash"></i> حذف نهائي</h6>
+                                <p class="card-text text-muted small">
+                                    سيتم حذف المنتج نهائياً من قاعدة البيانات. لا يمكن استعادته.
+                                </p>
+                                <form asp-action="Delete" asp-route-id="@Model.Id" method="post"
+                                      onsubmit="return confirm('⚠️ تحذير: هذا الإجراء لا يمكن التراجع عنه. هل أنت متأكد تماماً؟');">
+                                    <input type="hidden" name="Permanent" value="true" />
+                                    <button type="submit" class="btn btn-danger w-100">
+                                        <i class="bi bi-trash"></i> حذف نهائي
+                                    </button>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            }
+
+            <!-- Cancel Button -->
+            <div class="mt-4">
+                <a asp-action="Index" class="btn btn-outline-secondary">
+                    <i class="bi bi-x-circle"></i> إلغاء والعودة للقائمة
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Additional Info -->
+    <div class="card shadow-sm mt-4">
+        <div class="card-header bg-light">
+            <h5 class="mb-0"><i class="bi bi-question-circle"></i> ماذا يحدث عند الحذف؟</h5>
+        </div>
+        <div class="card-body">
+            <div class="row">
+                <div class="col-md-6">
+                    <h6 class="fw-bold text-success"><i class="bi bi-check-circle"></i> الحذف الناعم (تعطيل)</h6>
+                    <ul class="small">
+                        <li>يظل المنتج في قاعدة البيانات</li>
+                        <li>لا يظهر في القوائم والفواتير الجديدة</li>
+                        <li>يمكن استعادته في أي وقت</li>
+                        <li>الفواتير القديمة تظل كما هي</li>
+                    </ul>
+                </div>
+                <div class="col-md-6">
+                    <h6 class="fw-bold text-danger"><i class="bi bi-x-circle"></i> الحذف النهائي</h6>
+                    <ul class="small">
+                        <li>يُحذف المنتج نهائياً من قاعدة البيانات</li>
+                        <li>لا يمكن استعادته أبداً</li>
+                        <li>قد يؤثر على تقارير المبيعات التاريخية</li>
+                        <li>غير مسموح إذا وجدت فواتير مرتبطة</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        // 🔹 تأكيد إضافي قبل الحذف النهائي
+        document.querySelectorAll('button[type="submit"]').forEach(btn => {
+            btn.addEventListener('click', function(e) {
+                const isPermanent = this.closest('form').querySelector('[name="Permanent"]')?.value === 'true';
+
+                if (isPermanent) {
+                    const confirmed = confirm('⚠️ تحذير أخير:\n\nأنت على وشك حذف هذا المنتج نهائياً.\n\nهذا الإجراء لا يمكن التراجع عنه!\n\nهل أنت متأكد تماماً؟');
+                    if (!confirmed) {
+                        e.preventDefault();
+                    }
+                }
+            });
+        });
+    </script>
+}

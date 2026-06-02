@@ -1,0 +1,24 @@
+﻿@model CreateProductViewModel
+@{
+    ViewData["Title"] = "إضافة منتج جديد";
+}
+
+@await Html.PartialAsync("_CreateEditPartial", Model)
+
+@section Scripts {
+    @{
+        await Html.RenderPartialAsync("_ValidationScriptsPartial");
+    }
+
+    <script src="~/js/Product-Manage.js" asp-append-version="true"></script>
+    <script src="~/js/category-picker.js" asp-append-version="true"></script>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            ProductManage.init({
+                isEdit: false,
+                originalStock: 0
+            });
+        });
+    </script>
+}

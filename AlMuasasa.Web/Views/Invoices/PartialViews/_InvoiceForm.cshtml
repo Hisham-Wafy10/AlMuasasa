@@ -1,0 +1,140 @@
+﻿@model InvoiceDto
+@{
+    var invoiceType = ViewBag.InvoiceType as string ?? "Sales";
+}
+
+<style>
+    /* تمييز الصف عند الوقوف عليه */
+    #invoiceBody tr:hover {
+        background-color: #fff3cd !important;
+    }
+
+    /* وميض عداد البنود */
+    .counter-flash {
+        animation: flash 0.3s ease;
+    }
+
+    @@keyframes flash {
+        0%, 100% {
+            transform: scale(1);
+        }
+
+        50% {
+            transform: scale(1.15);
+            background-color: #fef08a;
+        }
+    }
+</style>
+
+@Html.AntiForgeryToken()
+
+<div class="container-fluid p-2" style="height: calc(100vh - 70px); overflow: hidden;">
+    <div class="row g-2 h-100 m-0" style="flex-wrap: nowrap;">
+
+        @* ===== عمود التصنيفات ===== *@
+        <div class="col d-flex flex-column" style="flex: 0 0 17%; max-width: 17%;">
+            <div class="card h-100 border-2 border-primary shadow-sm d-flex flex-column">
+                <div class="card-header bg-primary text-white text-center fw-bold py-2">
+                    <i class="bi bi-grid-fill me-1"></i> التصنيفات
+                </div>
+                <div class="card-body p-2 overflow-auto flex-grow-1">
+                    <div id="categoryTree"></div>
+                </div>
+            </div>
+        </div>
+
+        @* ===== عمود المنتجات ===== *@
+        <div class="col d-flex flex-column" style="flex: 0 0 31%; max-width: 31%;">
+            <div class="card h-100 border-2 border-primary shadow-sm d-flex flex-column">
+                <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center py-2">
+                    <span class="fw-bold"><i class="bi bi-box-seam-fill me-1"></i> المنتجات</span>
+                    <span class="badge bg-white text-primary" id="productCount">0</span>
+                </div>
+                <div class="p-2 border-bottom">
+                    <div class="input-group input-group-sm">
+                        <span class="input-group-text bg-white border-primary text-primary"><i class="bi bi-search"></i></span>
+                        <input type="text" id="productSearch" class="form-control border-primary" placeholder="ابحث بالاسم...">
+                    </div>
+                </div>
+                <div class="p-2 overflow-auto flex-grow-1">
+                    <div class="row row-cols-2 g-2" id="productsGrid"></div>
+                </div>
+            </div>
+        </div>
+
+        @* ===== عمود الفاتورة ===== *@
+        <div class="col d-flex flex-column" style="flex: 1; min-width: 0;">
+            <div class="card h-100 border-2 border-success shadow-sm d-flex flex-column">
+
+                <div class="card-header bg-success text-white p-0 text-center py-1 d-flex justify-content-between align-items-center px-3">
+                    <span>
+                        <i class="bi bi-receipt me-1"></i>
+                        @(invoiceType == "Sales" ? "فاتورة مبيعات" : invoiceType == "Purchase" ? "فاتورة مشتريات" : "فاتورة مبادلة")
+                    </span>
+                    <span class="badge bg-white text-success fs-6 px-3 py-2">
+                        <i class="bi bi-list-ul me-1"></i>
+                        البنود: <strong id="invoiceItemsCounter">0</strong>
+                    </span>
+                </div>
+
+                <div class="card mb-3 border-0 shadow-sm">
+                    <div class="card-body bg-light">
+                        <div class="row g-3">
+                            <div class="col-md-4">
+                                <label class="form-label small fw-bold">اسم العميل</label>
+                                <div class="input-group input-group-sm">
+                                    <span class="input-group-text bg-white"><i class="bi bi-person"></i></span>
+                                    <input type="text" id="clientName" class="form-control" >
+                                </div>
+                            </div>
+
+                            <div class="col-md-3">
+                                <label class="form-label small fw-bold">رقم التليفون</label>
+                                <div class="input-group input-group-sm">
+                                    <span class="input-group-text bg-white"><i class="bi bi-phone"></i></span>
+                                    <input type="text" id="clientPhone" class="form-control">
+                                </div>
+                            </div>
+
+                            <div class="col-md-3">
+                                <label class="form-label small fw-bold">نوع السداد</label>
+                                <select id="paymentType" class="form-select form-select-sm">
+                                    <option value="1">نقدي (Cash)</option>
+                                    <option value="2">آجل (Credit)</option>
+                                </select>
+                            </div>
+
+                            <div class="col-md-2 text-end">
+                                <label class="form-label small fw-bold d-block">التاريخ</label>
+                                <span id="invoiceDateTime" class="badge bg-white text-dark border p-2 w-100">--:--</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                @* منطقة الجدول *@
+                <div class="overflow-auto flex-grow-1">
+                    <table class="table table-hover table-sm mb-0">
+                        <thead class="table-light sticky-top text-center">
+                            <tr>
+                                <th>الصنف</th>
+                                <th>الكمية</th>
+                                <th>خصم %</th>
+                                <th>الإجمالي</th>
+                                <th style="width: 50px;">حذف</th>
+                            </tr>
+                        </thead>
+                        <tbody id="invoiceBody"></tbody>
+                    </table>
+                </div>
+
+                <div class="p-3 bg-success text-white">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <span class="fw-bold">الإجمالي: <span id="grandTotal" class="fs-3">0.00</span> ج.م</span>
+                        <button class="btn btn-light fw-bold" id="btnSaveInvoice" disabled>حفظ الفاتورة</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

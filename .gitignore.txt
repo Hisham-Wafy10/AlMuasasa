@@ -1,0 +1,10 @@
+## Ignore Build Outputs
+bin/
+obj/
+[Ee]xpress/
+[Dd]ebug/
+[Rr]elease/
+
+## Ignore Database Connection Secrets & Migrations Logs (Optional but recommended)
+*.db
+*.localdb

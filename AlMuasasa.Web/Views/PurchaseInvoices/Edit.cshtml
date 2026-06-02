@@ -1,0 +1,18 @@
+﻿@model InvoiceDto
+@{
+    ViewData["Title"] = "تعديل فاتورة مشتريات";
+}
+<partial name="~/Views/Invoices/PartialViews/_InvoiceEditForm.cshtml" model="Model" />
+@section Scripts {
+    <script src="~/lib/jstree/jstree.min.js"></script>
+    <script src="~/lib/sweetalert2/sweetalert2.all.min.js"></script>
+    <script>
+        window.currentInvoiceType = 'Purchase';
+        const editInvoiceId = '@ViewBag.InvoiceId';
+        const saveInvoiceUrl = '@Url.Action("Update", "PurchaseInvoices")';
+        const getInvoiceForEditUrl = '@Url.Action("GetInvoiceForEdit", "Invoices")';
+        const previewInvoiceUrl = '@Url.Action("Preview", "Invoices")';
+        const indexUrl = '@Url.Action("Index", "PurchaseInvoices")';
+    </script>
+    <script src="~/js/invoice-edit-logic.js" asp-append-version="true"></script>
+}

@@ -1,0 +1,62 @@
+﻿
+@* Partial: _CategoryPickerModal.cshtml *@
+
+<div class="modal fade" id="categoryPickerModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg">
+
+            <div class="modal-header bg-primary text-white py-3">
+                <h5 class="modal-title">
+                    <i class="bi bi-diagram-3 me-2"></i> اختيار التصنيف
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+
+            <div class="modal-body p-4">
+                <div class="mb-3">
+                    <label class="form-label fw-bold text-secondary small text-uppercase">
+                        <i class="bi bi-folder2 me-1"></i> التصنيف الرئيسي
+                    </label>
+                    <select id="cpLevel1" class="form-select form-select-lg">
+                        <option value="">⏳ جارِ التحميل...</option>
+                    </select>
+                </div>
+
+                <div id="cpContainer2" class="mb-3 d-none">
+                    <label class="form-label fw-bold text-secondary small text-uppercase">
+                        <i class="bi bi-folder2-open me-1"></i> التصنيف الفرعي
+                    </label>
+                    <select id="cpLevel2" class="form-select">
+                        <option value="">-- اختر --</option>
+                    </select>
+                </div>
+
+                <div id="cpContainer3" class="mb-3 d-none">
+                    <label class="form-label fw-bold text-secondary small text-uppercase">
+                        <i class="bi bi-tag me-1"></i> التصنيف الدقيق
+                    </label>
+                    <select id="cpLevel3" class="form-select">
+                        <option value="">-- اختر --</option>
+                    </select>
+                </div>
+
+                <div id="cpPathPreview" class="alert alert-info d-none py-2 mb-0">
+                    <i class="bi bi-check-circle-fill text-success me-2"></i>
+                    <strong>المسار المختار: </strong>
+                    <span id="cpPathText"></span>
+                </div>
+            </div>
+
+            <div class="modal-footer bg-light">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">إلغاء</button>
+                <button type="button" id="cpConfirmBtn" class="btn btn-primary px-4" disabled>
+                    <i class="bi bi-check2 me-1"></i> تأكيد الاختيار
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="~/js/category-picker.js" asp-append-version="true">
+
+</script>

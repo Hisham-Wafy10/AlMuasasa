@@ -1,0 +1,270 @@
+﻿@model IProductViewModel
+@{
+    var isEdit = Model?.Id != null && Model.Id != 0;
+    var pageTitle = isEdit ? "تعديل المنتج" : "إضافة منتج جديد";
+    var submitText = isEdit ? "💾 حفظ التغييرات" : "✨ إضافة المنتج";
+    var formAction = isEdit ? "Edit" : "Create";
+}
+
+<div class="container-fluid py-3">
+
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success alert-dismissible fade show shadow-sm">
+            <i class="bi bi-check-circle-fill me-2"></i>@TempData["Success"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger alert-dismissible fade show shadow-sm">
+            <i class="bi bi-exclamation-triangle-fill me-2"></i>@TempData["Error"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    <div class="card shadow-sm" style="border: 2px solid #212529; border-radius: 10px;">
+
+        <div class="card-header text-white py-3"
+             style="background-color: #212529; border-radius: 8px 8px 0 0;">
+            <div class="d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">
+                    <i class="bi bi-box-seam me-2"></i>@pageTitle
+                </h5>
+                <a asp-action="Index" class="btn btn-sm btn-outline-light">
+                    <i class="bi bi-arrow-right me-1"></i>عودة
+                </a>
+            </div>
+        </div>
+
+        <div class="card-body p-4">
+            <form asp-action="@formAction" method="post" id="productForm" novalidate>
+
+                <div asp-validation-summary="ModelOnly" class="alert alert-danger d-none" id="validationSummary"></div>
+
+                @* حقول مخفية *@
+                @if (isEdit)
+                {
+                    <input type="hidden" asp-for="Id" />
+                }
+                <input type="hidden" asp-for="CategoryId" id="selectedCategoryId" />
+                <input type="hidden" asp-for="CategoryPath" id="selectedCategoryPath" />
+
+                @* ══════ الصندوق الأساسي: أهم 3 عناصر مطلوبة ══════ *@
+                <div class="border rounded p-4 mb-4 shadow-sm" style="border-color: #212529 !important; background-color: #fdfdfd;">
+                    <h6 class="text-dark border-bottom pb-2 mb-3 fw-bold">
+                        <i class="bi bi-star-fill me-2 text-warning"></i>البيانات الأساسية الإلزامية
+                    </h6>
+
+                    <div class="row g-3 flex-column">
+                        @* 1- اسم المنتج *@
+                        <div class="col-12 col-lg-8">
+                            <label asp-for="Name" class="form-label fw-bold">
+                                اسم المنتج <span class="text-danger">*</span>
+                            </label>
+                            <input asp-for="Name" class="form-control form-control-lg"
+                                   placeholder="أدخل اسم المنتج بالكامل..." />
+                            <span asp-validation-for="Name" class="text-danger small"></span>
+                        </div>
+
+                        @* 2- مسار التصنيف *@
+                        <div class="col-12 col-lg-8">
+                            <label class="form-label fw-bold">
+                                التصنيف <span class="text-danger">*</span>
+                            </label>
+                            <div id="categoryDisplayBox"
+                                 class="border rounded p-3 d-flex align-items-center justify-content-between"
+                                 style="min-height: 52px; cursor: pointer; background: #fff;"
+                                 onclick="openCategoryPicker()">
+                                @if (!string.IsNullOrEmpty(Model?.DisplayCategoryPath))
+                                {
+                                    <span class="fw-bold text-success">
+                                        <i class="bi bi-check-circle-fill me-2"></i>@Model.DisplayCategoryPath
+                                    </span>
+                                    <button type="button" class="btn btn-sm btn-outline-secondary"
+                                            onclick="event.stopPropagation(); openCategoryPicker()">
+                                        <i class="bi bi-pencil-square me-1"></i>تغيير
+                                    </button>
+                                }
+                                else
+                                {
+                                    <span class="text-muted fst-italic">
+                                        <i class="bi bi-folder-plus me-2"></i>اضغط هنا لتحديد تصنيف المنتج...
+                                    </span>
+                                    <i class="bi bi-chevron-left text-muted"></i>
+                                }
+                            </div>
+                            <span asp-validation-for="CategoryId" id="categoryError" class="text-danger small fw-bold mt-1 d-block"></span>
+                        </div>
+
+                        @* 3- سعر اللستة *@
+                        <div class="col-12 col-md-6 col-lg-4">
+                            <label asp-for="StandardListPrice" class="form-label fw-bold">
+                                سعر اللستة <span class="text-danger">*</span>
+                            </label>
+                            <div class="input-group input-group-lg">
+                                <span class="input-group-text bg-light fw-bold">ج.م</span>
+                                <input asp-for="StandardListPrice" type="number" step="0.01" min="0"
+                                       class="form-control text-end fw-bold text-dark" id="purchasePrice" placeholder="0.00" />
+                            </div>
+                            <span asp-validation-for="StandardListPrice" class="text-danger small"></span>
+                        </div>
+                    </div>
+                </div>
+
+
+                @* ══════ باقي تفاصيل المنتج ══════ *@
+
+                @* الوصف والخصومات *@
+                <div class="border rounded p-3 mb-4" style="border-color: #dee2e6 !important;">
+                    <h6 class="text-dark border-bottom pb-2 mb-3 fw-bold">
+                        <i class="bi bi-tags me-2 text-primary"></i>الوصف والخصومات والربحية
+                    </h6>
+                    <div class="row g-3">
+                        <div class="col-12 col-md-8 mb-2">
+                            <label asp-for="Description" class="form-label fw-bold">وصف المنتج</label>
+                            <textarea asp-for="Description" class="form-control" rows="2"
+                                      placeholder="أدخل مواصفات أو وصف مختصر للمنتج..."></textarea>
+                        </div>
+
+                        <div class="w-100 d-none d-md-block"></div> @* فاصل للمظهر فقط *@
+
+                        <div class="col-md-6">
+                            <label asp-for="PurchaseDiscountPercent" class="form-label fw-bold">
+                                خصم الشراء
+                            </label>
+                            <div class="input-group">
+                                <span class="input-group-text bg-light">ج.م</span>
+                                <input asp-for="PurchaseDiscountPercent" type="number" 
+                                       class="form-control" id="purchaseDiscount" placeholder="0.00" />
+                            </div>
+                            <span asp-validation-for="PurchaseDiscountPercent" class="text-danger small"></span>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label asp-for="SalesDiscountPercent" class="form-label fw-bold">
+                                خصم البيع
+                            </label>
+                            <div class="input-group">
+                                <span class="input-group-text bg-light">ج.م</span>
+                                <input asp-for="SalesDiscountPercent" type="number" 
+                                       class="form-control" id="salesDiscount" placeholder="0.00" />
+                            </div>
+                            <span asp-validation-for="SalesDiscountPercent" class="text-danger small"></span>
+                        </div>
+
+                        <div class="col-12">
+                            <div id="profitAlert"
+                                 class="alert alert-info py-2 mb-0 d-none align-items-center gap-3">
+                                <i class="bi bi-graph-up fs-5"></i>
+                                <div>
+                                    <strong>هامش الربح: </strong>
+                                    <span id="profitPercent" class="fw-bold"></span>
+                                    &nbsp;|&nbsp;
+                                    <span class="text-muted">
+                                        الربح الصافي: <span id="profitValue"></span> ج.م
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                @* إدارة المخزون *@
+                <div class="border rounded p-3 mb-4" style="border-color: #dee2e6 !important;">
+                    <h6 class="text-dark border-bottom pb-2 mb-3 fw-bold">
+                        <i class="bi bi-boxes me-2 text-primary"></i>إدارة المخزون
+                    </h6>
+                    <div class="row g-3">
+                        <div class="col-md-4">
+                            <label asp-for="StockQuantity" class="form-label fw-bold">
+                                الكمية @(isEdit ? "(الحالية)" : "(الأولية)")
+                            </label>
+                            <input asp-for="StockQuantity" type="number" step="1" min="0"
+                                   class="form-control" id="stockQuantity" />
+                            <small class="text-muted d-block mt-1">
+                                @if (isEdit)
+                                {
+                                    <text>تعديل الكمية سيُسجَّل كـ <strong>حركة مخزون</strong></text>
+                                }
+                                else
+                                {
+                                    <text>الكمية الأولية عند إضافة المنتج</text>
+                                }
+                            </small>
+                            <span asp-validation-for="StockQuantity" class="text-danger small"></span>
+                        </div>
+                        <div class="col-md-4">
+                            <label asp-for="MinStockLevel" class="form-label fw-bold">حد التنبيه</label>
+                            <input asp-for="MinStockLevel" type="number" step="1" min="0"
+                                   class="form-control"
+                                   value="@(Model?.MinStockLevel > 0 ? Model.MinStockLevel : 10)" />
+                            <small class="text-muted d-block mt-1">تنبيه عند الوصول لهذا الحد</small>
+                            <span asp-validation-for="MinStockLevel" class="text-danger small"></span>
+                        </div>
+                        <div class="col-md-4">
+                            <label asp-for="Unit" class="form-label fw-bold">وحدة القياس</label>
+                            <select asp-for="Unit" class="form-select">
+                                <option value="">-- اختر الوحدة --</option>
+                                <option value="قطعة">قطعة</option>
+                                <option value="متر">متر</option>
+                                <option value="طقم">طقم</option>
+                                <option value="كيلو">كيلو</option>
+                                <option value="جرام">جرام</option>
+                                <option value="لتر">لتر</option>
+                                <option value="مل">مل</option>
+                                <option value="علبة">علبة</option>
+                                <option value="كرتون">كرتون</option>
+                            </select>
+                            <span asp-validation-for="Unit" class="text-danger small"></span>
+                        </div>
+
+                        @if (isEdit && Model?.StockQuantity <= Model?.MinStockLevel)
+                        {
+                            <div class="col-12">
+                                <div class="alert alert-warning d-flex align-items-center gap-2 mb-0">
+                                    <i class="bi bi-exclamation-triangle-fill fs-5"></i>
+                                    <div>
+                                        <strong>تنبيه مخزون منخفض!</strong>
+                                        الكمية (@Model.StockQuantity) ≤ حد التنبيه (@Model.MinStockLevel)
+                                    </div>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                </div>
+
+                @* حالة المنتج *@
+                <div class="border rounded p-3 mb-4" style="border-color: #dee2e6 !important;">
+                    <div class="form-check form-switch">
+                        <input asp-for="IsActive" type="checkbox" role="switch"
+                               class="form-check-input" id="isActiveSwitch"
+                               style="width:2.5em; height:1.4em;" />
+
+                        <label class="form-check-label fw-bold ms-2" for="isActiveSwitch">
+                            <i id="statusIcon"
+                               class="bi bi-toggle-@((Model?.IsActive == true) ? "on text-success" : "off text-muted") me-1"></i>
+                            <span id="statusText">
+                                @((Model?.IsActive == true) ? "المنتج نشط ومرئي للعملاء" : "المنتج غير نشط (مسودة)")
+                            </span>
+                        </label>
+                    </div>
+                    <small class="text-muted d-block mt-1">يمكنك تفعيل/إخفاء المنتج في أي وقت من الحسابات والمبيعات</small>
+                </div>
+
+                @* أزرار التحكم وحفظ البيانات *@
+                <div class="d-flex gap-2 flex-wrap pt-3 border-top">
+                    <button type="submit" class="btn btn-dark btn-lg px-4 shadow-sm">
+                        <i class="bi bi-save me-1"></i>@submitText
+                    </button>
+                    <a asp-action="Index" class="btn btn-outline-secondary btn-lg px-4">
+                        <i class="bi bi-x-circle me-1"></i>إلغاء
+                    </a>
+                </div>
+
+            </form>
+        </div>
+    </div>
+</div>
+
+@await Html.PartialAsync("_CategoryPickerModal")

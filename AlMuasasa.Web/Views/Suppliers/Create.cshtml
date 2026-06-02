@@ -1,0 +1,153 @@
+﻿@model AlMuasasa.Web.Models.Suppliers.SupplierFormViewModel
+@{
+    ViewData["Title"] = "إضافة مورد جديد";
+}
+
+<style>
+    body {
+        background-color: #f0f4ff;
+    }
+
+    .sidebar-custom {
+        background-color: #1e3a8a;
+    }
+
+        .sidebar-custom .nav-link {
+            color: #bfdbfe !important;
+            border-radius: 8px;
+        }
+
+            .sidebar-custom .nav-link:hover,
+            .sidebar-custom .nav-link.active {
+                background-color: #2563eb !important;
+                color: #ffffff !important;
+            }
+
+    .card-bordered {
+        border: 1px solid #bfdbfe !important;
+        border-radius: 12px;
+        background-color: #ffffff;
+    }
+
+    .form-label {
+        color: #1e3a8a;
+        font-weight: 600;
+        font-size: 0.88rem;
+    }
+
+    .form-control:focus {
+        border-color: #2563eb;
+        box-shadow: 0 0 0 3px rgba(37,99,235,0.15);
+    }
+
+    .section-title {
+        font-size: 0.75rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: #6b7280;
+        margin-bottom: 12px;
+    }
+</style>
+
+<div class="d-flex" style="min-height:100vh;">
+
+    <!-- Sidebar -->
+    <div class="sidebar-custom p-3" style="width:220px; min-height:100vh;">
+        <ul class="nav flex-column gap-2">
+            <li class="nav-item">
+                <a class="nav-link" asp-action="Index" asp-controller="Home">
+                    <i class="bi bi-house me-2"></i> الرئيسية
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link active" asp-action="Index" asp-controller="Suppliers">
+                    <i class="bi bi-truck me-2"></i> الموردين
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link" asp-action="Index" asp-controller="Employees">
+                    <i class="bi bi-people me-2"></i> الموظفين
+                </a>
+            </li>
+        </ul>
+    </div>
+
+    <!-- Main Content -->
+    <div class="flex-grow-1 p-4" style="background-color:#eff6ff;">
+
+        <div class="d-flex align-items-center gap-3 mb-4">
+            <a asp-action="Index" class="btn btn-outline-secondary btn-sm">
+                <i class="bi bi-arrow-right me-1"></i> رجوع
+            </a>
+            <h4 class="fw-bold mb-0">إضافة مورد جديد</h4>
+        </div>
+
+        <div class="card-bordered p-4" style="max-width:680px;">
+            <form asp-action="Create" method="post">
+                <div asp-validation-summary="ModelOnly" class="alert alert-danger mb-3"></div>
+
+                <!-- Personal Info -->
+                <div class="section-title">البيانات الأساسية</div>
+                <div class="row g-3 mb-4">
+                    <div class="col-md-6">
+                        <label asp-for="Name" class="form-label">
+                            الاسم <span class="text-danger">*</span>
+                        </label>
+                        <input asp-for="Name" class="form-control" placeholder="اسم المورد" />
+                        <span asp-validation-for="Name" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-6">
+                        <label asp-for="CompanyName" class="form-label">اسم الشركة</label>
+                        <input asp-for="CompanyName" class="form-control" placeholder="اختياري" />
+                        <span asp-validation-for="CompanyName" class="text-danger small"></span>
+                    </div>
+                </div>
+
+                <!-- Contact Info -->
+                <div class="section-title">بيانات التواصل</div>
+                <div class="row g-3 mb-4">
+                    <div class="col-md-6">
+                        <label asp-for="PhoneNumber" class="form-label">رقم الهاتف</label>
+                        <input asp-for="PhoneNumber" class="form-control"
+                               placeholder="مثال: 01012345678" />
+                        <span asp-validation-for="PhoneNumber" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-6">
+                        <label asp-for="Email" class="form-label">البريد الإلكتروني</label>
+                        <input asp-for="Email" class="form-control" type="email"
+                               placeholder="example@domain.com" />
+                        <span asp-validation-for="Email" class="text-danger small"></span>
+                    </div>
+                    <div class="col-12">
+                        <label asp-for="Address" class="form-label">العنوان</label>
+                        <input asp-for="Address" class="form-control"
+                               placeholder="عنوان المورد" />
+                        <span asp-validation-for="Address" class="text-danger small"></span>
+                    </div>
+                </div>
+
+                <!-- Notes -->
+                <div class="section-title">ملاحظات</div>
+                <div class="mb-4">
+                    <textarea asp-for="Notes" class="form-control" rows="3"
+                              placeholder="أي ملاحظات إضافية..."></textarea>
+                    <span asp-validation-for="Notes" class="text-danger small"></span>
+                </div>
+
+                <div class="d-flex gap-2">
+                    <button type="submit" class="btn btn-primary px-4">
+                        <i class="bi bi-plus-lg me-1"></i> إضافة المورد
+                    </button>
+                    <a asp-action="Index" class="btn btn-outline-secondary">إلغاء</a>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    @{
+        await Html.RenderPartialAsync("_ValidationScriptsPartial");
+    }
+}

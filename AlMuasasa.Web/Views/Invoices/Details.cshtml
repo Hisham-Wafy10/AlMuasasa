@@ -1,0 +1,266 @@
+﻿@model InvoicePreviewDto
+@using System.Globalization
+@{
+    ViewData["Title"] = "تفاصيل فاتورة #" + Model.Id;
+}
+
+<div class="container-fluid py-4" dir="rtl">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2 class="fw-bold"><i class="bi bi-eye text-primary"></i> تفاصيل فاتورة #@Model.Id</h2>
+        <div class="btn-group">
+            <a asp-action="Index" asp-controller="Invoices" class="btn btn-secondary">
+                <i class="bi bi-arrow-left"></i> قائمة الفواتير
+            </a>
+            <a href="@Url.Action("Preview", "Invoices", new { id = Model.Id })" class="btn btn-primary">
+                <i class="bi bi-printer"></i> طباعة
+            </a>
+        </div>
+    </div>
+
+    @if (TempData["Success"] != null) { <div class="alert alert-success">@TempData["Success"]</div> }
+    @if (TempData["Error"] != null) { <div class="alert alert-danger">@TempData["Error"]</div> }
+
+    <div class="row">
+        <!-- بيانات الفاتورة -->
+        <div class="col-md-6 mb-4">
+            <div class="card shadow-sm">
+                <div class="card-header bg-primary text-white">
+                    <h5 class="mb-0"><i class="bi bi-receipt"></i> بيانات الفاتورة</h5>
+                </div>
+                <div class="card-body">
+                    <table class="table table-borderless mb-0">
+                        <tr>
+                            <td class="fw-bold text-muted" style="width: 140px;">رقم الفاتورة</td>
+                            <td class="fw-bold">@Model.Id</td>
+                        </tr>
+                        <tr>
+                            <td class="fw-bold text-muted">النوع</td>
+                            <td>
+                                @if (Model.Type == AlMuasasa.Domain.Common.InvoiceType.Sales)
+                                {
+                                    <span class="badge bg-success">@Model.TypeLabel</span>
+                                }
+                                else if (Model.Type == AlMuasasa.Domain.Common.InvoiceType.Purchase)
+                                {
+                                    <span class="badge bg-primary">@Model.TypeLabel</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-danger">@Model.TypeLabel</span>
+                                }
+                            </td>
+                        </tr>
+                        <tr>
+                            <td class="fw-bold text-muted">الحالة</td>
+                            <td>
+                                @if (Model.Status == AlMuasasa.Domain.Common.InvoiceStatus.Draft)
+                                {
+                                    <span class="badge bg-warning text-dark">@Model.StatusLabel</span>
+                                }
+                                else if (Model.Status == AlMuasasa.Domain.Common.InvoiceStatus.Finalized)
+                                {
+                                    <span class="badge bg-info">@Model.StatusLabel</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-danger">@Model.StatusLabel</span>
+                                }
+                            </td>
+                        </tr>
+                        <tr>
+                            <td class="fw-bold text-muted">التاريخ</td>
+                            <td>@Model.InvoiceDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)</td>
+                        </tr>
+                        <tr>
+                            <td class="fw-bold text-muted">الوقت</td>
+                            <td>@Model.InvoiceDate.ToString("hh:mm tt", CultureInfo.InvariantCulture)</td>
+                        </tr>
+                        <tr>
+                            <td class="fw-bold text-muted">نوع السداد</td>
+                            <td>
+                                @if (Model.PaymentType == AlMuasasa.Domain.Common.PaymentType.Cash)
+                                {
+                                    <span class="badge bg-success">نقدي</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-warning text-dark">آجل</span>
+                                }
+                            </td>
+                        </tr>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- بيانات العميل / المورد -->
+        <div class="col-md-6 mb-4">
+            <div class="card shadow-sm">
+                <div class="card-header bg-info text-white">
+                    <h5 class="mb-0"><i class="bi bi-person"></i> @(Model.CustomerName != null ? "بيانات العميل" : "بيانات المورد")</h5>
+                </div>
+                <div class="card-body">
+                    <table class="table table-borderless mb-0">
+                        @if (!string.IsNullOrEmpty(Model.CustomerName))
+                        {
+                            <tr>
+                                <td class="fw-bold text-muted" style="width: 140px;">اسم العميل</td>
+                                <td class="fw-bold">@Model.CustomerName</td>
+                            </tr>
+                            <tr>
+                                <td class="fw-bold text-muted">الهاتف</td>
+                                <td>@(Model.CustomerPhone ?? "---")</td>
+                            </tr>
+                        }
+                        @if (!string.IsNullOrEmpty(Model.SupplierName))
+                        {
+                            <tr>
+                                <td class="fw-bold text-muted" style="width: 140px;">اسم المورد</td>
+                                <td class="fw-bold">@Model.SupplierName</td>
+                            </tr>
+                            <tr>
+                                <td class="fw-bold text-muted">الهاتف</td>
+                                <td>@(Model.SupplierPhone ?? "---")</td>
+                            </tr>
+                        }
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- جدول الأصناف -->
+    <div class="card shadow-sm mb-4">
+        <div class="card-header bg-dark text-white">
+            <h5 class="mb-0"><i class="bi bi-box-seam"></i> أصناف الفاتورة</h5>
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-bordered table-hover mb-0">
+                    <thead class="table-light">
+                        <tr class="text-center">
+                            <th>#</th>
+                            <th>الصنف</th>
+                            <th>الكمية</th>
+                            <th>سعر الوحدة</th>
+                            <th>نسبة الخصم %</th>
+                            <th>الإجمالي</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @{ int rowNum = 1; }
+                        @foreach (var item in Model.Items)
+                        {
+                            <tr class="text-center">
+                                <td>@rowNum</td>
+                                <td class="fw-bold">@item.ProductName</td>
+                                <td>@item.Quantity</td>
+                                <td>@item.UnitPrice.ToString("N2")</td>
+                                <td>
+                                    @if (item.DiscountPct > 0)
+                                    {
+                                        <span class="badge bg-warning text-dark">@item.DiscountPct%</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted">-</span>
+                                    }
+                                </td>
+                                <td class="fw-bold text-primary">@item.TotalPrice.ToString("N2")</td>
+                            </tr>
+                            rowNum++;
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- الملخص المالي -->
+    <div class="row mb-4">
+        <div class="col-md-6">
+            <div class="card shadow-sm">
+                <div class="card-header bg-success text-white">
+                    <h5 class="mb-0"><i class="bi bi-calculator"></i> الملخص المالي</h5>
+                </div>
+                <div class="card-body">
+                    <table class="table table-borderless mb-0">
+                        <tr>
+                            <td class="text-muted">الإجمالي قبل الخصم</td>
+                            <td class="fw-bold text-end">@Model.SubTotal.ToString("N2") ج.م</td>
+                        </tr>
+                        @if (Model.DiscountAmount > 0)
+                        {
+                            <tr>
+                                <td class="text-muted">الخصم</td>
+                                <td class="fw-bold text-end text-danger">-@Model.DiscountAmount.ToString("N2") ج.م</td>
+                            </tr>
+                        }
+                        @if (Model.TaxAmount > 0)
+                        {
+                            <tr>
+                                <td class="text-muted">الضريبة</td>
+                                <td class="fw-bold text-end">@Model.TaxAmount.ToString("N2") ج.م</td>
+                            </tr>
+                        }
+                        <tr class="border-top">
+                            <td class="fw-bold fs-5">الإجمالي النهائي</td>
+                            <td class="fw-bold fs-5 text-primary text-end">@Model.TotalAmount.ToString("N2") ج.م</td>
+                        </tr>
+                        @if (Model.PaymentType == AlMuasasa.Domain.Common.PaymentType.Credit)
+                        {
+                            <tr>
+                                <td class="text-muted">المدفوع</td>
+                                <td class="fw-bold text-end text-success">@Model.PaidAmount.ToString("N2") ج.م</td>
+                            </tr>
+                            @if (Model.RemainingAmount > 0)
+                            {
+                                <tr>
+                                    <td class="fw-bold text-danger">المتبقي</td>
+                                    <td class="fw-bold text-danger text-end">@Model.RemainingAmount.ToString("N2") ج.م</td>
+                                </tr>
+                            }
+                        }
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- سجل المدفوعات -->
+        <div class="col-md-6">
+            <div class="card shadow-sm">
+                <div class="card-header bg-warning text-dark">
+                    <h5 class="mb-0"><i class="bi bi-cash-stack"></i> سجل المدفوعات</h5>
+                </div>
+                <div class="card-body">
+                    @if (Model.Payments.Any())
+                    {
+                        <table class="table table-bordered table-sm mb-0">
+                            <thead class="table-light">
+                                <tr class="text-center">
+                                    <th>التاريخ</th>
+                                    <th>المبلغ</th>
+                                    <th>ملاحظات</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var payment in Model.Payments)
+                                {
+                                    <tr class="text-center">
+                                        <td>@payment.PaymentDate.ToString("yyyy-MM-dd")</td>
+                                        <td class="fw-bold text-success">@payment.Amount.ToString("N2")</td>
+                                        <td>@(payment.Notes ?? "-")</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    }
+                    else
+                    {
+                        <p class="text-muted text-center mb-0">لا توجد مدفوعات مسجلة</p>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

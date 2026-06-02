@@ -1,0 +1,147 @@
+﻿@model PaginatedResult<ProductDto>
+
+@{
+    ViewData["Title"] = "إدارة المنتجات";
+}
+
+@* 1. الجزء العلوي: الأزرار *@
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2>📦 المنتجات</h2>
+    <div class="btn-group">
+
+       
+        <a asp-action="Create" class="btn btn-primary">+ إضافة منتج جديد</a>
+    </div>
+</div>
+
+@* 2. فلاتر البحث *@
+<form asp-action="Index" method="get" class="card card-body mb-3 shadow-sm">
+    <div class="row g-3">
+        <div class="col-md-4">
+            <label class="form-label">بحث</label>
+            <input type="text" name="SearchTerm" class="form-control" value="@Context.Request.Query["SearchTerm"]" placeholder="اسم المنتج أو الرقم" />
+        </div>
+        <div class="col-md-3">
+            <label class="form-label">التصنيف</label>
+            <select name="CategoryId" id="filterCategory" class="form-select">
+                <option value="">كل التصنيفات</option>
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label class="form-label">الحالة</label>
+            <select name="IsActive" class="form-select">
+                <option value="">الكل</option>
+                <option value="true" selected="@(Context.Request.Query["IsActive"] == "true")">نشط</option>
+                <option value="false" selected="@(Context.Request.Query["IsActive"] == "false")">غير نشط</option>
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label class="form-label">&nbsp;</label>
+            <button type="submit" class="btn btn-primary w-100">بحث</button>
+        </div>
+        <div class="col-md-1">
+            <label class="form-label">&nbsp;</label>
+            <a asp-action="Index" class="btn btn-secondary w-100">مسح</a>
+        </div>
+    </div>
+</form>
+
+@* 3. جدول المنتجات *@
+<div class="table-responsive shadow-sm rounded">
+    <table class="table table-hover table-bordered mb-0">
+        <thead class="table-dark">
+            <tr>
+                <th>المنتج</th>
+                <th>التصنيف</th>
+                <th>سعر البيع</th>
+                <th>المخزون</th>
+                <th>الحالة</th>
+                <th>الإجراءات</th>
+            </tr>
+        </thead>
+        <tbody>
+            @if (Model?.Items?.Any() == true)
+            {
+                @foreach (var item in Model.Items)
+                {
+                    
+                    <tr>
+                        <td>
+                            <strong>@item.Name</strong><br />
+                        </td>
+                        <td>@(item.CategoryName ?? "بدون تصنيف")</td>
+                        <td>@item.StandardListPrice.ToString("N2")</td>
+                        <td>
+                            
+                            <span class="badge bg-success">
+                                @item.StockQuantity @item.Unit
+                            </span>
+                        </td>
+                        <td>
+                            <span class="badge bg-@(item.IsActive ? "success" : "secondary")">
+                                @(item.IsActive ? "نشط" : "غير نشط")
+                            </span>
+                        </td>
+                        <td>
+                            <a asp-action="Edit" asp-route-id="@item.Id" class="btn btn-sm btn-outline-primary">تعديل</a>
+                            <a asp-action="Details" asp-route-id="@item.Id" class="btn btn-sm btn-outline-info">التفاصيل</a>
+                            <form asp-action="Delete" asp-route-id="@item.Id" method="post" class="d-inline" onsubmit="return confirm('هل أنت متأكد من حذف هذا المنتج؟');">
+                                <button type="submit" class="btn btn-sm btn-outline-danger">حذف</button>
+                            </form>
+                        </td>
+                    </tr>
+                }
+            }
+            else
+            {
+                <tr>
+                    <td colspan="6" class="text-center py-4 text-muted">لا توجد منتجات لعرضها</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
+
+@* 4. النافذة المنبثقة (Modal) بالتصميم الجديد *@
+<div class="modal fade" id="quickCategoryModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title font-weight-bold">📁 إضافة فئة جديدة</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <form id="quickCategoryForm">
+                    @Html.AntiForgeryToken()
+
+                    <!-- حقل اختيار الأب (الآن يظهر دائماً ويحتوي على المسار الكامل) -->
+                    <div class="mb-3 p-3 bg-light rounded border">
+                        <label id="parentLabel" class="form-label fw-bold text-primary">الفئة الأم (يترك فارغاً للقسم الرئيسي)</label>
+                        <select class="form-select select2-modal" id="parentId" style="width: 100%">
+                            <option value="">⏳ جارِ التحميل...</option>
+                        </select>
+                        <small class="text-muted">اختر المسار الذي سيضاف تحته، أو اتركه فارغاً لإنشاء أب رئيسي.</small>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">الاسم الجديد</label>
+                        <input type="text" id="categoryName" class="form-control border-primary" placeholder="...." required>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer bg-light">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">إلغاء</button>
+                <button type="button" id="btnSaveCategory"  class="btn btn-success px-4">
+                    <span id="saveSpinner" class="spinner-border spinner-border-sm d-none"></span> حفظ البيانات
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+
+    <script src="~/lib/sweetalert2/sweetalert2.all.min.js"></script>
+   
+   <script src="~/js/Category-Modal.js"> </script>
+}

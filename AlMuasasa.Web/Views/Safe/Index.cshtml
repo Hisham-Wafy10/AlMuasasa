@@ -1,0 +1,227 @@
+@{
+    ViewData["Title"] = "إدارة الخزنة";
+}
+
+<div class="container mt-4">
+    @* شريط الوردية *@
+    <div class="card shadow-sm mb-3">
+        <div class="card-header bg-light d-flex justify-content-between align-items-center">
+            <small class="text-muted" id="shiftOpenedDate">جاري التحقق من الوردية...</small>
+            <button class="btn btn-warning btn-sm" id="btnCloseShift" onclick="closeShiftModal()" style="display:none;">
+                <i class="bi bi-stop-fill"></i> قفل الوردية
+            </button>
+            <button class="btn btn-success btn-sm" id="btnOpenShift" onclick="openShiftModal()" style="display:none;">
+                <i class="bi bi-play-fill"></i> فتح وردية
+            </button>
+        </div>
+        <div class="card-body text-center py-4">
+            <h6 class="text-muted mb-2">رصيد الوردية الحالية</h6>
+            <h1 id="shiftBalanceDisplay" class="display-4 fw-bold">جاري التحميل...</h1>
+        </div>
+    </div>
+
+    @* زر عرض رصيد الخزنة الرئيسية *@
+    <div class="text-center mb-4">
+        <button class="btn btn-outline-primary" onclick="toggleMainBalance()">
+            <i class="bi bi-eye"></i> عرض رصيد الخزنة الرئيسية
+        </button>
+        <div id="mainBalanceSection" class="mt-3" style="display:none;">
+            <div class="card shadow-sm d-inline-block px-4 py-2">
+                <small class="text-muted">رصيد الخزنة الرئيسية</small>
+                <h4 id="mainBalanceDisplay" class="fw-bold text-success mb-0">جاري التحميل...</h4>
+            </div>
+        </div>
+    </div>
+</div>
+
+@* مودال الإيداع/السحب *@
+<div class="modal fade" id="safeModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="modalTitle">عملية مالية</h5>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="opType" />
+                <div class="mb-3">
+                    <label>المبلغ</label>
+                    <input type="number" id="amount" class="form-control" />
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" data-bs-dismiss="modal">إلغاء</button>
+                <button class="btn btn-primary" onclick="submitTransaction()">تأكيد</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@* مودال فتح الوردية *@
+<div class="modal fade" id="openShiftModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-success text-white">
+                <h5 class="modal-title">فتح وردية جديدة</h5>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label>رصيد البداية</label>
+                    <input type="number" id="shiftInitialBalance" class="form-control" placeholder="اتركه فارغاً لاستخدام رصيد الخزنة الحالي" />
+                </div>
+                <div class="mb-3">
+                    <label>ملاحظات</label>
+                    <textarea id="shiftNotes" class="form-control" rows="2"></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" data-bs-dismiss="modal">إلغاء</button>
+                <button class="btn btn-success" onclick="submitOpenShift()">فتح الوردية</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@* مودال إغلاق الوردية *@
+<div class="modal fade" id="closeShiftModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-warning">
+                <h5 class="modal-title">قفل الوردية</h5>
+            </div>
+            <div class="modal-body">
+                <div class="alert alert-info">
+                    <strong>هل تريد قفل الوردية وترحيل الفلوس إلى خزنة المحل؟</strong>
+                    <div id="shiftSummary" class="mt-2"></div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" data-bs-dismiss="modal">إلغاء</button>
+                <button class="btn btn-warning" onclick="submitCloseShift()">تأكيد قفل الوردية</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        let isLoadingBalance = false;
+        let activeShift = null;
+        let mainBalanceVisible = false;
+
+        $(document).ready(function() {
+            loadShiftStatus();
+        });
+
+        function loadShiftStatus() {
+            $.get('/SafeShifts/GetActiveShift', function(res) {
+                if (res.success && res.shift) {
+                    activeShift = res.shift;
+                    var diffClass = res.shift.difference >= 0 ? 'text-success' : 'text-danger';
+                    var diffSign = res.shift.difference >= 0 ? '+' : '';
+                    var balanceValue = res.shift.netBalance.toFixed(2);
+
+                    $('#shiftBalanceDisplay').html('<span class="' + diffClass + '">' + diffSign + balanceValue + ' ج.م</span>');
+                    $('#shiftOpenedDate').html('<i class="bi bi-calendar-event"></i> تاريخ فتح الوردية: ' + new Date(res.shift.openedAt).toLocaleString('ar-EG'));
+                    $('#btnOpenShift').hide();
+                    $('#btnCloseShift').show();
+                } else {
+                    activeShift = null;
+                    $('#shiftBalanceDisplay').html('<span class="text-warning">لا توجد وردية نشطة</span>');
+                    $('#shiftOpenedDate').html('');
+                    $('#btnOpenShift').show();
+                    $('#btnCloseShift').hide();
+                }
+            }).fail(function() {
+                $('#shiftBalanceDisplay').text('خطأ في التحميل');
+                $('#shiftOpenedDate').text('');
+            });
+        }
+
+        function loadMainBalance() {
+            if ($('#mainBalanceDisplay').text().includes('جاري')) {
+                $.get('/Safe/GetBalance', function(res) {
+                    if (res.success) {
+                        $('#mainBalanceDisplay').text(res.balance + ' ج.م');
+                    } else {
+                        $('#mainBalanceDisplay').text('خطأ');
+                    }
+                }).fail(function() {
+                    $('#mainBalanceDisplay').text('خطأ في الاتصال');
+                });
+            }
+        }
+
+        function toggleMainBalance() {
+            mainBalanceVisible = !mainBalanceVisible;
+            if (mainBalanceVisible) {
+                $('#mainBalanceSection').slideDown();
+                loadMainBalance();
+            } else {
+                $('#mainBalanceSection').slideUp();
+            }
+        }
+
+        function openShiftModal() {
+            $('#shiftInitialBalance').val('');
+            $('#shiftNotes').val('');
+            $('#openShiftModal').modal('show');
+        }
+
+        function submitOpenShift() {
+            var initialBalance = $('#shiftInitialBalance').val();
+            var notes = $('#shiftNotes').val();
+
+            var data = { notes: notes };
+            if (initialBalance) {
+                data.initialBalance = parseFloat(initialBalance);
+            }
+
+            $.ajax({
+                url: '/SafeShifts/OpenShift',
+                type: 'POST',
+                contentType: 'application/json',
+                data: JSON.stringify(data),
+                success: function(res) {
+                    $('#openShiftModal').modal('hide');
+                    loadShiftStatus();
+                    Swal.fire('نجاح', res.message || 'تم فتح الوردية بنجاح', 'success');
+                },
+                error: function(err) {
+                    Swal.fire('خطأ', err.responseJSON ? err.responseJSON.message : 'حدث خطأ', 'error');
+                }
+            });
+        }
+
+        function closeShiftModal() {
+            if (!activeShift) return;
+
+            var diffClass = activeShift.difference >= 0 ? 'text-success' : 'text-danger';
+            var diffSign = activeShift.difference >= 0 ? '+' : '';
+
+            $('#shiftSummary').html(
+                'رصيد البداية: <strong>' + activeShift.initialBalance.toFixed(2) + '</strong> ج.م<br>' +
+                'الرصيد الحالي: <strong>' + activeShift.netBalance.toFixed(2) + '</strong> ج.م<br>' +
+                'الفرق: <span class="' + diffClass + '">' + diffSign + activeShift.difference.toFixed(2) + '</span> ج.م'
+            );
+            $('#closeShiftModal').modal('show');
+        }
+
+        function submitCloseShift() {
+            $.ajax({
+                url: '/SafeShifts/CloseShift',
+                type: 'POST',
+                contentType: 'application/json',
+                data: JSON.stringify({}),
+                success: function(res) {
+                    $('#closeShiftModal').modal('hide');
+                    loadShiftStatus();
+                    if (mainBalanceVisible) loadMainBalance();
+                    Swal.fire('نجاح', res.message || 'تم إغلاق الوردية وترحيل الرصيد إلى خزنة المحل', 'success');
+                },
+                error: function(err) {
+                    Swal.fire('خطأ', err.responseJSON ? err.responseJSON.message : 'حدث خطأ', 'error');
+                }
+            });
+        }
+    </script>
+}

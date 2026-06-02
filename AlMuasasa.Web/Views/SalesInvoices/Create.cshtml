@@ -1,0 +1,22 @@
+﻿@model InvoiceDto
+@{
+    ViewData["Title"] = "فاتورة مبيعات";
+    ViewBag.InvoiceType = "Sales";
+}
+@section Styles {
+    <link rel="stylesheet" href="~/css/pos-wizard.css" />
+    <link rel="stylesheet" href="~/lib/jstree/themes/default/style.min.css" />
+}
+<partial name="~/Views/Invoices/PartialViews/_InvoiceForm.cshtml" model="Model" />
+
+@section Scripts {
+    <script src="~/lib/jstree/jstree.min.js"></script>
+    <script src="~/lib/sweetalert2/sweetalert2.all.min.js"></script>
+    <script>
+        window.PAGE_TYPE = 'Sales';
+        window.SAVE_URL = '@Url.Action("Create", "SalesInvoices")';
+    </script>
+    <script src="~/js/invoice-logic.js" asp-append-version="true"></script>
+}
+
+

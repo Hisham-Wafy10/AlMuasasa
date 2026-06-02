@@ -1,0 +1,168 @@
+﻿@model AlMuasasa.Application.Features.Customers.CustomerAccountStatementDto
+@using System.Globalization
+
+@{
+    ViewData["Title"] = "طباعة كشف حساب - " + Model.CustomerName;
+    Layout = null; // تفريغ الـ Layout لضمان صفحة بيضاء نظيفة للطباعة
+}
+
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"]</title>
+    <!-- استدعاء البوتستراب RTL -->
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.rtl.min.css" />
+    <style>
+        body {
+            background-color: #fff;
+            font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+            color: #000;
+        }
+
+        .print-container {
+            width: 100%;
+            max-width: 210mm; /* عرض ورقة A4 */
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        /* تنسيق الجدول بخطوط سوداء واضحة للطباعة */
+        .table-print {
+            border-collapse: collapse;
+            width: 100%;
+            margin-bottom: 20px;
+        }
+
+            .table-print th, .table-print td {
+                border: 1px solid #000 !important;
+                padding: 8px;
+                text-align: center;
+            }
+
+            .table-print thead th {
+                background-color: #f0f0f0 !important;
+                -webkit-print-color-adjust: exact;
+                border-bottom: 2px solid #000 !important;
+            }
+
+        /* إخفاء الأزرار عند الطباعة الفعلية */
+        @@media print {
+            .no-print {
+                display: none !important;
+            }
+
+            @@page {
+                size: A4;
+                margin: 15mm;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- أزرار التحكم (لا تظهر في الورقة المطبوعة) -->
+    <div class="text-center my-3 no-print">
+        <button onclick="window.print()" class="btn btn-primary px-4">🖨️ طباعة الآن</button>
+        <button onclick="window.close()" class="btn btn-secondary px-4">❌ إغلاق النافذة</button>
+    </div>
+
+    <div class="print-container">
+
+        <!-- ترويسة كشف الحساب -->
+        <div class="text-center mb-4" style="border-bottom: 2px solid #000; padding-bottom: 10px;">
+            <h3 class="fw-bold mb-2">كشف حساب عميل</h3>
+            <h5 class="fw-bold mb-3">السيد/: @Model.CustomerName</h5>
+
+            <div class="d-flex justify-content-between align-items-center small">
+                <span>تاريخ طباعة الكشف: @DateTime.Now.ToString("yyyy/MM/dd HH:mm", CultureInfo.InvariantCulture)</span>
+                @if (Model.StartDate.HasValue || Model.EndDate.HasValue)
+                {
+                <span>
+                    الفترة:
+                    @(Model.StartDate?.ToString("yyyy/MM/dd") ?? "البداية")
+                    إلى
+                    @(Model.EndDate?.ToString("yyyy/MM/dd") ?? "الآن")
+                </span>
+                }
+            </div>
+        </div>
+
+        <!-- ملخص الأرصدة -->
+        <div class="row text-center mb-4" style="font-weight: bold;">
+            <div class="col-4">
+                <div style="border: 1px solid #000; padding: 10px;">
+                    <div>إجمالي الفواتير</div>
+                    <div style="font-size: 1.2rem;">@Model.TotalDebit.ToString("N2")</div>
+                </div>
+            </div>
+            <div class="col-4">
+                <div style="border: 1px solid #000; padding: 10px;">
+                    <div>إجمالي المدفوع</div>
+                    <div style="font-size: 1.2rem;">@Model.TotalCredit.ToString("N2")</div>
+                </div>
+            </div>
+            <div class="col-4">
+                <div style="border: 1px solid #000; padding: 10px; background-color: #f8f9fa !important; -webkit-print-color-adjust: exact;">
+                    <div>الرصيد الحالي</div>
+                    <div style="font-size: 1.3rem;">@Model.ClosingBalance.ToString("N2")</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- جدول الحركات -->
+        <table class="table-print">
+            <thead>
+                <tr>
+                    <th style="width: 15%;">التاريخ</th>
+                    <th style="width: 40%;">البيان</th>
+                    <th style="width: 15%;">قيمة الفاتورة</th>
+                    <th style="width: 15%;">المدفوع</th>
+                    <th style="width: 15%;">الرصيد المتبقي</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var line in Model.Items)
+                {
+                <tr>
+                    <td>@line.Date.ToString("yyyy/MM/dd", CultureInfo.InvariantCulture)</td>
+                    <td style="text-align: right; padding-right: 10px;">@line.Description</td>
+                    <td>@(line.TotalAmount > 0 ? line.TotalAmount.ToString("N2") : "-")</td>
+                    <td>@(line.PaidAmount > 0 ? line.PaidAmount.ToString("N2") : "-")</td>
+                    <td dir="ltr">@line.RemainingAmount.ToString("N2")</td>
+                </tr>
+                }
+            </tbody>
+            <tfoot>
+                <tr style="background-color: #f0f0f0 !important; -webkit-print-color-adjust: exact; font-weight: bold;">
+                    <td colspan="2" style="text-align: left; padding-left: 15px;">الإجماليات</td>
+                    <td>@Model.TotalDebit.ToString("N2")</td>
+                    <td>@Model.TotalCredit.ToString("N2")</td>
+                    <td dir="ltr">@Model.ClosingBalance.ToString("N2")</td>
+                </tr>
+            </tfoot>
+        </table>
+
+        <!-- توقيعات أو ملاحظات سفلية -->
+        <div class="mt-5 row text-center">
+            <div class="col-6">
+                <p>توقيع المحاسب</p>
+                <p>........................</p>
+            </div>
+            <div class="col-6">
+                <p>توقيع / ختم العميل</p>
+                <p>........................</p>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- كود جافاسكريبت لفتح نافذة الطباعة تلقائياً بمجرد تحميل الصفحة -->
+    <script>
+        window.onload = function () {
+            window.print();
+        };
+    </script>
+</body>
+</html>

@@ -1,0 +1,71 @@
+{
+  "version": "3.0",
+  "defaultProvider": "cdnjs",
+  "libraries": [
+    {
+      "library": "bootstrap@5.3.8",
+      "destination": "wwwroot/lib/bootstrap/bootstrap/",
+      "files": [
+        "js/bootstrap.min.js",
+        "css/bootstrap.rtl.min.css"
+      ]
+    },
+    {
+      "library": "jquery@3.7.1",
+      "destination": "wwwroot/lib/jquery/",
+      "files": [
+        "jquery.min.js",
+        "jquery.js"
+      ]
+    },
+    {
+      "library": "admin-lte@3.2.0",
+      "destination": "wwwroot/lib/admin-lte/",
+      "files": [
+        "js/adminlte.min.js",
+        "js/adminlte.js",
+        "js/pages/dashboard.js",
+        "js/pages/dashboard.min.js",
+        "img/AdminLTELogo.png",
+        "img/avatar.png",
+        "css/adminlte.min.css",
+        "css/adminlte.css"
+      ]
+    },
+    {
+      "library": "jstree@3.3.17",
+      "destination": "wwwroot/lib/jstree/jstree/",
+      "files": [
+        "jstree.min.js",
+        "themes/default/32px.png",
+        "themes/default/40px.png",
+        "themes/default/style.min.css",
+        "themes/default/throbber.gif"
+      ]
+    },
+    {
+      "library": "select2@4.0.13",
+      "destination": "wwwroot/lib/select2/select2/",
+      "files": [
+        "css/select2.css",
+        "css/select2.min.css"
+      ]
+    },
+    {
+      "library": "sweetalert2@11.23.0",
+      "destination": "wwwroot/lib/sweetalert2/sweetalert2/",
+      "files": [
+        "sweetalert2.all.min.js"
+      ]
+    },
+    {
+      "provider": "unpkg",
+      "library": "select2-bootstrap-5-theme@1.3.0",
+      "destination": "wwwroot/lib/select2/css/select2-bootstrap-5-theme/",
+      "files": [
+        "dist/select2-bootstrap-5-theme.min.css",
+        "dist/select2-bootstrap-5-theme.rtl.min.css"
+      ]
+    }
+  ]
+}

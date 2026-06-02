@@ -1,0 +1,138 @@
+@model IEnumerable<AlMuasasa.Domain.Entities.AttendanceRecord>
+
+@{
+    var totalDays = Model.Count();
+    var totalBaseWage = Model.Sum(r => r.WagePaid);
+    var totalBonus = Model.Sum(r => r.Bonus);
+    var totalAdvances = Model.Sum(r => r.AdvancePayment); // حساب إجمالي السلف
+    var grandTotal = Model.Sum(r => r.TotalReceived); // الصافي النهائي (المعادلة في الـ Entity تتكفل بالخصم)
+}
+
+<div class="d-flex" style="min-height:100vh;">
+    <div class="sidebar-custom p-3" style="width:220px; background-color: #f8f9fa; border-left: 1px solid #dee2e6;">
+        <h5 class="text-secondary mb-4">القائمة الرئيسية</h5>
+        <ul class="nav nav-pills flex-column mb-auto">
+            <li class="nav-item mb-2">
+                <a asp-controller="Employees" asp-action="Index" class="nav-link text-dark shadow-sm bg-white">
+                    <i class="bi bi-arrow-right"></i> العودة للموظفين
+                </a>
+            </li>
+        </ul>
+
+        <hr />
+
+        <form asp-controller="Employees" asp-action="SettleAccount" method="post" onsubmit="return confirm('هل أنت متأكد من تصفية الحساب ومسح جميع أيام العمل؟ لا يمكن التراجع عن هذه الخطوة.');">
+            <input type="hidden" name="employeeId" value="@ViewBag.EmployeeId" />
+            <button type="submit" class="btn btn-danger w-100 shadow-sm fw-bold">
+                <i class="bi bi-trash3"></i> تصفية ومسح الحساب
+            </button>
+        </form>
+    </div>
+
+    <div class="flex-grow-1 p-4">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h2>سجل حضور الموظف: @ViewBag.EmployeeName</h2>
+            <button class="btn btn-primary px-4 shadow-sm" data-bs-toggle="modal" data-bs-target="#attModalHistory">
+                <i class="bi bi-plus-circle"></i> تسجيل حضور اليوم
+            </button>
+        </div>
+
+        <table class="table table-hover bg-white shadow-sm border rounded text-center align-middle">
+            <thead class="table-light">
+                <tr>
+                    <th>التاريخ</th>
+                    <th>اليومية الأساسية</th>
+                    <th>الحوافز</th>
+                    <th class="text-danger">السلف / الخصم</th>
+                    <th>الصافي المستحق</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (!Model.Any())
+                {
+                    <tr>
+                        <td colspan="5" class="text-muted py-4">الحساب مصفر. لم يتم تسجيل أي أيام بعد التصفية.</td>
+                    </tr>
+                }
+                else
+                {
+                    @foreach (var r in Model)
+                    {
+                        <tr>
+                            <td>@r.Date.ToString("yyyy/MM/dd", System.Globalization.CultureInfo.InvariantCulture)</td>
+                            <td>@r.WagePaid.ToString("N0")</td>
+                            <td>@r.Bonus.ToString("N0")</td>
+                            <td class="text-danger fw-bold">@r.AdvancePayment.ToString("N0")</td>
+                            <td class="fw-bold text-success">@r.TotalReceived.ToString("N0") ج.م</td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+
+        <div class="row g-3 mt-4">
+            <div class="col-md-3">
+                <div class="card border-0 shadow-sm bg-primary text-white text-center p-3 h-100">
+                    <div class="card-body">
+                        <i class="bi bi-calendar-check fs-2 mb-2"></i>
+                        <h6 class="card-title opacity-75">أيام العمل</h6>
+                        <h2 class="fw-bold mb-0">@totalDays يوم</h2>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-9">
+                <div class="card border-0 shadow-sm bg-white p-3 h-100">
+                    <div class="row align-items-center text-center h-100">
+                        <div class="col-sm-3 border-start-sm">
+                            <h6 class="text-secondary opacity-75">إجمالي اليوميات</h6>
+                            <h5 class="fw-bold text-dark">@totalBaseWage.ToString("N0")</h5>
+                        </div>
+                        <div class="col-sm-3 border-start-sm">
+                            <h6 class="text-secondary opacity-75">الحوافز</h6>
+                            <h5 class="fw-bold text-primary">@totalBonus.ToString("N0")</h5>
+                        </div>
+                        <div class="col-sm-3 border-start-sm">
+                            <h6 class="text-danger opacity-75">إجمالي السلف</h6>
+                            <h5 class="fw-bold text-danger">- @totalAdvances.ToString("N0")</h5>
+                        </div>
+                        <div class="col-sm-3">
+                            <h6 class="text-success fw-bold">الصافي النهائي</h6>
+                            <h3 class="fw-bold text-success">@grandTotal.ToString("N0") ج.م</h3>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="attModalHistory" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content text-end">
+            <form asp-controller="Employees" asp-action="RegisterAttendance" method="post">
+                <input type="hidden" name="id" value="@ViewBag.EmployeeId" />
+
+                <div class="modal-header">
+                    <h5 class="modal-title">تسجيل حضور اليوم: @ViewBag.EmployeeName</h5>
+                </div>
+
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">الحوافز:</label>
+                        <input type="number" name="bonus" class="form-control" value="0" />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label text-danger">السلفة / الخصم:</label>
+                        <input type="number" name="advance" class="form-control" value="0" />
+                    </div>
+                </div>
+
+                <div class="modal-footer">
+                    <button type="submit" class="btn btn-success">تسجيل الحضور</button>
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">إلغاء</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>

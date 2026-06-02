@@ -1,0 +1,46 @@
+﻿@model ProductDto
+
+@{
+    ViewData["Title"] = "تفاصيل المنتج - " + Model.Name;
+}
+
+<div class="container mt-4">
+    <div class="card shadow-sm border-0">
+        <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
+            <h4 class="mb-0">📋 تفاصيل المنتج: @Model.Name</h4>
+            <a asp-action="Index" class="btn btn-sm btn-outline-light">العودة للقائمة</a>
+        </div>
+        <div class="card-body border" style="border-color: black !important; border-width: 2px !important;">
+            <div class="row">
+                <div class="col-md-6">
+                    <p><strong>الاسم:</strong> @Model.Name</p>
+                    <p><strong>الكود :</strong> @Model.Id</p>
+                    <p><strong>التصنيف:</strong> @Model.CategoryName</p>
+                </div>
+                <div class="col-md-6">
+                    <p><strong>سعر اللستة:</strong> @Model.StandardListPrice.ToString("N2")</p>
+                    <p><strong>المخزون الحالي:</strong> <span class="badge bg-info">@Model.StockQuantity</span></p>
+                    <p>
+                        <strong>الحالة:</strong>
+                        <span class="badge bg-@(Model.IsActive ? "success" : "secondary")">
+                            @(Model.IsActive ? "نشط" : "غير نشط")
+                        </span>
+                    </p>
+                </div>
+                <hr />
+                <div class="col-12">
+                    <p><strong>وصف المنتج:</strong></p>
+                    <div class="p-3 bg-light rounded border">
+                        @(string.IsNullOrEmpty(Model.Description) ? "لا يوجد وصف" : Model.Description)
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="card-footer bg-white border-top-0 d-flex gap-2">
+            <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-primary">تعديل البيانات</a>
+            <form asp-action="Delete" asp-route-id="@Model.Id" method="post" onsubmit="return confirm('حذف نهائي؟');">
+                <button type="submit" class="btn btn-danger">حذف المنتج</button>
+            </form>
+        </div>
+    </div>
+</div>
