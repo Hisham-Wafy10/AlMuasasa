@@ -53,7 +53,6 @@ namespace AlMuasasa.Application.Features.Invoices.InvoicesIndex
 
                 return await query
                     .OrderByDescending(i => i.InvoiceDate)
-                    .Take(50)
                     .Select(i => new InvoiceListItemDto
                     {
                         Id = i.Id,

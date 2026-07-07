@@ -73,7 +73,7 @@ namespace AlMuasasa.Web.Controllers
             var dto = new InvoicePreviewDto
             {
                 Id = invoice.Id,
-                InvoiceDate = invoice.InvoiceDate,
+                InvoiceDate = invoice.CreatedAt,
                 DueDate = invoice.DueDate,
                 Status = invoice.Status,
                 Type = invoice.Type,
@@ -85,7 +85,6 @@ namespace AlMuasasa.Web.Controllers
                 TaxAmount = invoice.TaxAmount,
                 PaidAmount = invoice.PaidAmount,
                 ParentInvoiceId = invoice.ParentInvoiceId,
-
                 CustomerName = customer?.Name,
                 CustomerPhone = customer?.PhoneNumber,
 

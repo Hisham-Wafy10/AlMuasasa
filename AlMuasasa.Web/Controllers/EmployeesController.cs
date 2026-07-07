@@ -1,120 +1,103 @@
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
-using AlMuasasa.Infrastructure.Data;
 using AlMuasasa.Domain.Entities;
+using AlMuasasa.Application.Features.Employees;
 
-
-
-namespace AlMuasasa.Web.Controllers 
-{
+namespace AlMuasasa.Web.Controllers
+{ 
     public class EmployeesController : Controller
     {
-        private readonly ApplicationDbContext _context;
-        public EmployeesController(ApplicationDbContext context) => _context = context;
+        private readonly IEmployeeService _employeeService;
 
-        public async Task<IActionResult> Index() => View(await _context.Employees.ToListAsync());
+        // حقن الخدمة بدلاً من الـ DbContext
+        public EmployeesController(IEmployeeService employeeService)
+        {
+            _employeeService = employeeService;
+        }
 
-        // 2. حفظ موظف جديد
+        public async Task<IActionResult> Index()
+        {
+            var employees = await _employeeService.GetAllEmployeesAsync();
+            return View(employees);
+        }
+
         [HttpPost]
         public async Task<IActionResult> Create(Employee emp)
         {
             if (ModelState.IsValid)
             {
-                _context.Employees.Add(emp);
-                await _context.SaveChangesAsync();
+                await _employeeService.CreateEmployeeAsync(emp);
+                return RedirectToAction(nameof(Index));
             }
-            return RedirectToAction(nameof(Index));
+            return View(emp);
         }
-
-        // 3. تسجيل حضور الموظف (إضافة يومية + حوافز + سلف)
-        [HttpPost]
-        public async Task<IActionResult> RegisterAttendance(int id, decimal bonus, decimal advance)
+        public async Task<IActionResult> ArchivedPeriods(int id)
         {
-            var emp = await _context.Employees.FindAsync(id);
-            if (emp == null) return NotFound();
+            var employee = await _employeeService.GetEmployeeByIdAsync(id);
+            if (employee == null) return NotFound();
 
-            var record = new AttendanceRecord
+            ViewBag.EmployeeId = id;
+            ViewBag.EmployeeName = employee.Name;
+
+            // جلب سجلات الـ Payroll التاريخية مباشرة
+            var archivedPayrolls = await _employeeService.GetPayrollHistoryAsync(id);
+
+            return View(archivedPayrolls);
+        }
+        // 3. أكشن تسجيل الحضور اليومي السريع (تستقبل طلب الـ AJAX وتعود بـ استجابة نجاح HTTP 200)
+        [HttpPost]
+        public async Task<IActionResult> RegisterAttendance(int id, AttendanceStatus status, decimal bonus, decimal deduction, decimal advance)
+        {
+            try
             {
-                EmployeeId = id,
-                Date = DateTime.Now,
-                WagePaid = emp.DailyWage,    // يسحب اليومية الثابتة من ملف الموظف
-                Bonus = bonus,               // الحوافز المدخلة من المودال
-                AdvancePayment = advance      // السلف المدخلة من المودال (العمود الجديد)
-            };
-
-            _context.AttendanceRecords.Add(record);
-            await _context.SaveChangesAsync();
-            return RedirectToAction(nameof(Index));
+                await _employeeService.RegisterAttendanceAsync(id, status, bonus, deduction, advance);
+                return Ok(); // تعود بـ 200 OK ليتعامل معها جافاسكريبت فورا ويقوم بزيادة الكروت
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(new { message = "حدث خطأ أثناء الحفظ" });
+            }
         }
 
-        // 4. سجل حضور الموظف (صفحة التفاصيل)
         public async Task<IActionResult> History(int id)
         {
-            var emp = await _context.Employees.FindAsync(id);
-            if (emp == null) return NotFound();
+            var records = await _employeeService.GetAttendanceHistoryAsync(id);
 
-            var records = await _context.AttendanceRecords
-                .Where(r => r.EmployeeId == id)
-                .OrderByDescending(r => r.Date)
-                .ToListAsync();
-
-            ViewBag.EmployeeName = emp.Name;
-            ViewBag.EmployeeId = id; // مهم جداً لزرار التصفية في الـ View
+            // للحفاظ على الواجهة القديمة
+            var emp = await _employeeService.GetEmployeeByIdAsync(id);
+            ViewBag.EmployeeName = emp?.Name;
+            ViewBag.EmployeeId = id;
 
             return View(records);
         }
 
-        // 5. تصفية الحساب (مسح جميع السجلات نهائياً)
         [HttpPost]
-        public async Task<IActionResult> SettleAccount(int employeeId)
+        public async Task<IActionResult> SettleAccount(int employeeId, string periodName)
         {
-            // جلب كل سجلات الموظف المعين
-            var records = await _context.AttendanceRecords
-                .Where(r => r.EmployeeId == employeeId)
-                .ToListAsync();
+            var result = await _employeeService.SettleAccountAsync(employeeId, periodName);
 
-            if (records.Any())
+            if (result == null)
             {
-                // مسح السجلات من قاعدة البيانات
-                _context.AttendanceRecords.RemoveRange(records);
-                await _context.SaveChangesAsync();
+                // إما الموظف غير موجود أو لا توجد سجلات حضور مفتوحة لتصفيتها
+                TempData["Error"] = "لا توجد حركات مفتوحة لتصفيتها حالياً.";
+                return RedirectToAction(nameof(History), new { id = employeeId });
             }
 
-            // إعادة التوجيه لصفحة السجل (ستظهر فارغة الآن)
-            return RedirectToAction(nameof(History), new { id = employeeId });
+            TempData["Success"] = $"تمت تصفية الحساب بنجاح للفترة {periodName}";
+
+            // التوجيه التلقائي لصفحة الأرشيف لرؤية الفترات المغلقة فوراً
+            return RedirectToAction(nameof(ArchivedPeriods), new { id = employeeId });
         }
-
-        // 6. تعديل بيانات الموظف
         [HttpPost]
-        public async Task<IActionResult> Edit(int id, string name, string phoneNumber, decimal dailyWage)
+        public async Task<IActionResult> Edit(int id, string name, string phoneNumber, EmployeeType employeeType, decimal? dailyWage, decimal? monthlySalary)
         {
-            var emp = await _context.Employees.FindAsync(id);
-            if (emp == null) return NotFound();
-
-            emp.Name = name;
-            emp.PhoneNumber = phoneNumber;
-            emp.DailyWage = dailyWage;
-
-            await _context.SaveChangesAsync();
+            await _employeeService.UpdateEmployeeAsync(id, name, phoneNumber, employeeType, dailyWage, monthlySalary);
             return RedirectToAction(nameof(Index));
         }
 
-        // 7. حذف الموظف
         [HttpPost]
         public async Task<IActionResult> Delete(int id)
         {
-            var emp = await _context.Employees.FindAsync(id);
-            if (emp == null) return NotFound();
-
-            // حذف سجلات الحضور المرتبطة
-            var records = await _context.AttendanceRecords
-                .Where(r => r.EmployeeId == id)
-                .ToListAsync();
-            if (records.Any())
-                _context.AttendanceRecords.RemoveRange(records);
-
-            _context.Employees.Remove(emp);
-            await _context.SaveChangesAsync();
+            await _employeeService.DeleteEmployeeAsync(id);
             return RedirectToAction(nameof(Index));
         }
     }

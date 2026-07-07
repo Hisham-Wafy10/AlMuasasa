@@ -13,6 +13,8 @@ namespace AlMuasasa.Application.Common.Interfaces
     {
         DbSet<Customer> Customers { get; }
         DbSet<Employee> Employees { get; }
+        DbSet<AttendanceRecord> AttendanceRecords { get; }
+        DbSet<PayrollRecord> PayrollRecords { get; }
         DbSet<Product> Products { get; }
         DbSet<Category> Categories { get; }
         DbSet<Invoice> Invoices { get; }

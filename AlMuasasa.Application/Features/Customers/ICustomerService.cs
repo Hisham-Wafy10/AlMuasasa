@@ -14,7 +14,7 @@ namespace AlMuasasa.Application.Features.Customers
         Task<CustomerDto> GetByIdAsync(int id, CancellationToken cancellationToken = default);
         Task<int> CreateAsync(string name, string phoneNumber, string? email, string? address, string? notes, decimal openingDebt, CancellationToken cancellationToken = default);
         Task<int> UpdateAsync(int id, string name, string? email, string? phoneNumber, string? address, string? notes, decimal currentDebt, bool isActive, CancellationToken cancellationToken = default);
-        Task DeleteAsync(int id, bool permanent, CancellationToken cancellationToken = default);
+        Task DeleteAsync(int id, CancellationToken cancellationToken = default);
         Task<CustomerAccountStatementDto> GetAccountStatementAsync(int customerId, DateTime? startDate, DateTime? endDate, CancellationToken cancellationToken = default);
         Task ProcessCustomerPaymentAsync(int customerId, int invoiceId, decimal amount, string? notes, CancellationToken cancellationToken = default);
         

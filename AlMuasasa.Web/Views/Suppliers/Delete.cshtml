@@ -1,145 +1,98 @@
 ﻿@model SupplierDto
+
 @{
-    ViewData["Title"] = "تأكيد حذف المورد";
+    ViewData["Title"] = "إيقاف التعامل مع المورد";
+    // يمنع الحذف إذا كان الرصيد الحالي للمورد لا يساوي صفراً (سواء كان دائن أو مدين)
+    bool cannotDelete = Model.CurrentBalance != 0;
 }
 
-<div class="container-fluid py-4">
+<div class="container py-4" dir="rtl" style="text-align: right;">
+
     <div class="d-flex justify-content-between align-items-center mb-4">
-        <h2><i class="bi bi-trash"></i> تأكيد حذف المورد</h2>
-        <a asp-action="Index" class="btn btn-secondary">
-            <i class="bi bi-arrow-left"></i> عودة للقائمة
+        <h3 class="fw-bold m-0 text-danger">
+            <i class="bi bi-exclamation-triangle-fill me-2"></i> تأكيد إيقاف المورد
+        </h3>
+        <a asp-action="Index" class="btn btn-outline-secondary rounded-3">
+            <i class="bi bi-arrow-right"></i> تراجع للقائمة
         </a>
     </div>
 
-    <div class="card shadow-sm border-danger">
-        <div class="card-header bg-danger text-white">
-            <h5 class="mb-0"><i class="bi bi-exclamation-triangle"></i> تحذير هام</h5>
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger rounded-3 shadow-sm">
+            <i class="bi bi-x-circle-fill me-2"></i> @TempData["Error"]
         </div>
-        <div class="card-body">
-            <div class="alert alert-warning">
-                <i class="bi bi-exclamation-circle"></i>
-                <strong>تنبيه:</strong> هذا الإجراء لا يمكن التراجع عنه. يرجى التأكد من رغبتك في حذف هذا المورد نهائياً.
+    }
+
+    <div class="row justify-content-center">
+        <div class="col-12 col-md-8">
+            <div class="card border-0 shadow-sm rounded-4 overflow-hidden mb-4">
+                <div class="card-header bg-light border-0 py-3">
+                    <h5 class="m-0 fw-bold">بيانات المورد المستهدف</h5>
+                </div>
+                <div class="card-body p-4">
+                    <ul class="list-group list-group-flush">
+                        <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+                            <span class="text-muted">اسم المورد:</span>
+                            <span class="fw-bold">@Model.Name</span>
+                        </li>
+                        <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+                            <span class="text-muted">الشركة / المعرض:</span>
+                            <span class="fw-semibold">@(Model.CompanyName ?? "غير محدد")</span>
+                        </li>
+                        <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+                            <span class="text-muted">رقم الهاتف:</span>
+                            <span class="fw-semibold" dir="ltr">@(Model.PhoneNumber ?? "غير محدد")</span>
+                        </li>
+                        <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+                            <span class="text-muted">البريد الإلكتروني:</span>
+                            <span>@(Model.Email ?? "غير محدد")</span>
+                        </li>
+
+                        <li class="list-group-item d-flex justify-content-between align-items-center px-0 border-0 mt-2">
+                            <span class="text-muted fw-bold">الرصيد الحالي للمورد:</span>
+                            @if (cannotDelete)
+                            {
+                                <span class="fw-bold fs-5 text-danger">@Model.CurrentBalance.ToString("N2") ج.م</span>
+                            }
+                            else
+                            {
+                                <span class="fw-bold fs-5 text-success">متزن (0.00 ج.م)</span>
+                            }
+                        </li>
+                    </ul>
+                </div>
             </div>
 
-            <div class="row mb-4">
-                <div class="col-md-6">
-                    <h6 class="fw-bold">بيانات المورد:</h6>
-                    <table class="table table-borderless table-sm">
-                        <tr>
-                            <td class="text-muted">اسم المورد:</td>
-                            <td class="fw-bold">@Model.Name</td>
-                        </tr>
-                        <tr>
-                            <td class="text-muted">الشركة:</td>
-                            <td>@(Model.CompanyName ?? "غير محدد")</td>
-                        </tr>
-                        <tr>
-                            <td class="text-muted">رقم الجوال:</td>
-                            <td>@(Model.PhoneNumber ?? "غير محدد")</td>
-                        </tr>
-                    </table>
-                </div>
-                <div class="col-md-6">
-                    <h6 class="fw-bold">إحصائيات المورد:</h6>
-                    <table class="table table-borderless table-sm">
-                        <tr>
-                            <td class="text-muted">الرصيد الحالي:</td>
-                            <td class="fw-bold">@Model.CurrentBalance.ToString("N2")</td>
-                        </tr>
-                    </table>
-                </div>
-            </div>
-
-            @if (ViewBag.HasRelatedInvoices == true)
-            {
-                <div class="alert alert-danger">
-                    <i class="bi bi-lock"></i>
-                    <strong>لا يمكن حذف هذا المورد!</strong>
-                    <br />
-                    يوجد @(ViewBag.RelatedInvoicesCount ?? 0) فاتورة مرتبطة بهذا المورد.
-                    <br />
-                    <small>يمكنك تعطيل المورد بدلاً من حذفه، أو حذف الفواتير المرتبطة أولاً.</small>
-                </div>
-
-                <div class="alert alert-info">
-                    <i class="bi bi-info-circle"></i>
-                    <strong>البديل الموصى به:</strong> تعطيل المورد بدلاً من حذفه
-                    <br />
-                    <small>سيظل المورد محفوظاً في النظام ولكن لن يظهر في القوائم الجديدة.</small>
-                </div>
-
-                <form asp-action="Delete" asp-route-id="@Model.Id" method="post" class="d-inline">
-                    <input type="hidden" name="Permanent" value="false" />
-                    <button type="submit" class="btn btn-warning">
-                        <i class="bi bi-x-circle"></i> تعطيل المورد (حذف ناعم)
-                    </button>
-                </form>
-            }
-            else
-            {
-                <div class="alert alert-info">
-                    <i class="bi bi-info-circle"></i>
-                    <strong>معلومات:</strong> لا توجد فواتير مرتبطة بهذا المورد. يمكنك الحذف بأمان.
-                </div>
-
-                <div class="row">
-                    <div class="col-md-6">
-                        <div class="card border-warning">
-                            <div class="card-body">
-                                <h6 class="card-title fw-bold"><i class="bi bi-toggle-off"></i> حذف ناعم (موصى به)</h6>
-                                <p class="card-text text-muted small">
-                                    سيتم تعطيل المورد فقط. يمكن استعادته لاحقاً. لن يظهر في القوائم والفواتير الجديدة.
-                                </p>
-                                <form asp-action="Delete" asp-route-id="@Model.Id" method="post">
-                                    <input type="hidden" name="Permanent" value="false" />
-                                    <button type="submit" class="btn btn-warning w-100">
-                                        <i class="bi bi-toggle-off"></i> تعطيل المورد
-                                    </button>
-                                </form>
-                            </div>
+            <div class="card border-0 bg-danger bg-opacity-10 rounded-4">
+                <div class="card-body p-4">
+                    @if (cannotDelete)
+                    {
+                        <div class="text-danger fw-bold mb-0 text-center">
+                            <i class="bi bi-x-octagon-fill fs-4 d-block mb-2"></i>
+                            عذراً، لا يمكن إيقاف التعامل مع هذا المورد لوجود مستحقات مالية معلقة بالرصيد. يجب تصفية الحساب أولاً.
                         </div>
-                    </div>
-                    <div class="col-md-6">
-                        <div class="card border-danger">
-                            <div class="card-body">
-                                <h6 class="card-title fw-bold"><i class="bi bi-trash"></i> حذف نهائي</h6>
-                                <p class="card-text text-muted small">
-                                    سيتم حذف المورد نهائياً من قاعدة البيانات. لا يمكن استعادته.
-                                </p>
-                                <form asp-action="Delete" asp-route-id="@Model.Id" method="post"
-                                      onsubmit="return confirm('⚠️ تحذير: هذا الإجراء لا يمكن التراجع عنه. هل أنت متأكد تماماً؟');">
-                                    <input type="hidden" name="Permanent" value="true" />
-                                    <button type="submit" class="btn btn-danger w-100">
-                                        <i class="bi bi-trash"></i> حذف نهائي
-                                    </button>
-                                </form>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            }
+                    }
+                    else
+                    {
+                        <p class="text-danger fw-bold mb-4">
+                            <i class="bi bi-info-circle-fill me-1"></i> هل أنت متأكد من إيقاف التعامل مع هذا المورد؟
+                            <br>
+                            <small class="text-muted fw-normal">سيتم إخفاء المورد من الجداول والقوائم، ولن تتمكن من إنشاء أي فواتير شراء أو مرتجعات جديدة باسمه، ولكن ستظل بيانات حركاته القديمة محفوظة في النظام.</small>
+                        </p>
 
-            <div class="mt-4">
-                <a asp-action="Index" class="btn btn-outline-secondary">
-                    <i class="bi bi-x-circle"></i> إلغاء والعودة للقائمة
-                </a>
+                        <form asp-action="Delete" method="post" class="d-flex justify-content-end gap-2">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" asp-for="Id" />
+                            <a asp-action="Index" class="btn btn-light rounded-3 px-4 fw-semibold">إلغاء</a>
+                            <button type="submit" class="btn btn-danger rounded-3 px-4 fw-bold shadow-sm">
+                                <i class="bi bi-trash-fill me-1"></i> تأكيد إيقاف المورد
+                            </button>
+                        </form>
+                    }
+                </div>
             </div>
+
         </div>
     </div>
 </div>
-
-@section Scripts {
-    <script>
-        document.querySelectorAll('button[type="submit"]').forEach(btn => {
-            btn.addEventListener('click', function(e) {
-                const isPermanent = this.closest('form').querySelector('[name="Permanent"]')?.value === 'true';
-                if (isPermanent) {
-                    const confirmed = confirm('⚠️ تحذير أخير:\n\nأنت على وشك حذف هذا المورد نهائياً.\n\nهذا الإجراء لا يمكن التراجع عنه!\n\nهل أنت متأكد تماماً؟');
-                    if (!confirmed) {
-                        e.preventDefault();
-                    }
-                }
-            });
-        });
-    </script>
-}

@@ -32,6 +32,8 @@ namespace AlMuasasa.Infrastructure.Data
         public DbSet<StoreSafe> StoreSafe { get; set; }
         public DbSet<SafeShift> SafeShifts { get; set; }
 
+        public DbSet<PayrollRecord> PayrollRecords { get; set; }
+
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
@@ -47,7 +49,6 @@ namespace AlMuasasa.Infrastructure.Data
             }
 
             // 1. تحديد الـ Precision لكل أعمدة الـ Decimal (حل جذري للتحذيرات)
-            modelBuilder.Entity<AttendanceRecord>().Property(a => a.WagePaid).HasPrecision(18, 2);
             modelBuilder.Entity<AttendanceRecord>().Property(a => a.Bonus).HasPrecision(18, 2);
             modelBuilder.Entity<AccountTransaction>().Property(a => a.Amount).HasPrecision(18, 2);
             modelBuilder.Entity<Customer>().Property(c => c.CurrentDebt).HasPrecision(18, 2);
@@ -64,8 +65,13 @@ namespace AlMuasasa.Infrastructure.Data
             // 3. حل مشكلة الـ Required Relationships (جعلها اختيارية لتجنب تداخل الـ Filters)
             modelBuilder.Entity<Payment>().HasOne(p => p.Customer).WithMany().IsRequired(false);
             modelBuilder.Entity<StockMovement>().HasOne(s => s.Product).WithMany().IsRequired(false);
+            modelBuilder.Entity<Employee>()
+        .Property(e => e.EmployeeType)
+        .HasConversion<string>();
 
-            // حل مشكلة تكرار الـ Foreign Keys
+            modelBuilder.Entity<AttendanceRecord>()
+    .HasIndex(a => new { a.EmployeeId, a.Date })
+    .IsUnique();
 
             // 4. Seed Data
             modelBuilder.Entity<StoreSafe>().HasData(new StoreSafe { Id = 1, Name = "خزنة المحل" });

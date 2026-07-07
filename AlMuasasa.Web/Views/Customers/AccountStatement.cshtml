@@ -4,51 +4,57 @@
     ViewData["Title"] = "كشف حساب " + Model.CustomerName;
 }
 
-<div class="container py-4">
+<div class="container py-4" dir="rtl">
     <div class="card shadow mb-4">
-        <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
-            <h5 class="mb-0">كشف حساب: @Model.CustomerName</h5>
-            <!-- زر الطباعة يفتح في صفحة جديدة ويمرر الـ ID وأي تواريخ إن وجدت -->
-            <a target="_blank" href="@Url.Action("AccountStatementPrint", new { id = Model.CustomerId, startDate = Model.StartDate, endDate = Model.EndDate })" class="btn btn-light btn-sm fw-bold shadow-sm">
-                🖨️ طباعة الكشف
-            </a>
+        <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center py-3">
+            <h5 class="mb-0 fw-bold">كشف حساب: @Model.CustomerName</h5>
+
+            <div class="d-flex gap-2">
+                <a asp-action="ProcessPayment" asp-route-id="@Model.CustomerId" class="btn btn-success btn-sm fw-bold shadow-sm d-flex align-items-center">
+                    <i class="bi bi-cash-coin me-1"></i> سداد دفعة
+                </a>
+
+                <a target="_blank" href="@Url.Action("AccountStatementPrint", new { id = Model.CustomerId, startDate = Model.StartDate, endDate = Model.EndDate })" class="btn btn-light btn-sm fw-bold shadow-sm d-flex align-items-center">
+                    🖨️ طباعة الكشف
+                </a>
+            </div>
         </div>
-        <div class="card-body">
+
+        <div class="card-body p-4">
             <form method="get" class="row g-3 mb-4">
                 <input type="hidden" name="id" value="@Model.CustomerId" />
-                
             </form>
 
-            <div class="row text-center mb-4">
+            <div class="row text-center mb-4 g-3">
                 <div class="col-md-4">
-                    <div class="card bg-danger bg-opacity-10">
+                    <div class="card border-0 bg-danger bg-opacity-10 h-100 rounded-3">
                         <div class="card-body">
-                            <h6 class="text-danger">إجمالي الفواتير</h6>
-                            <h4 class="mb-0 text-danger">@Model.TotalDebit.ToString("N2")</h4>
+                            <h6 class="text-danger fw-semibold mb-2">إجمالي الفواتير (المديونية)</h6>
+                            <h4 class="mb-0 text-danger fw-bold">@Model.TotalDebit.ToString("N2")</h4>
                         </div>
                     </div>
                 </div>
                 <div class="col-md-4">
-                    <div class="card bg-success bg-opacity-10">
+                    <div class="card border-0 bg-success bg-opacity-10 h-100 rounded-3">
                         <div class="card-body">
-                            <h6 class="text-success">إجمالي المدفوع</h6>
-                            <h4 class="mb-0 text-success">@Model.TotalCredit.ToString("N2")</h4>
+                            <h6 class="text-success fw-semibold mb-2">إجمالي المدفوع</h6>
+                            <h4 class="mb-0 text-success fw-bold">@Model.TotalCredit.ToString("N2")</h4>
                         </div>
                     </div>
                 </div>
                 <div class="col-md-4">
-                    <div class="card bg-warning bg-opacity-10">
+                    <div class="card border-0 bg-warning bg-opacity-10 h-100 rounded-3">
                         <div class="card-body">
-                            <h6 class="text-warning">الرصيد الحالي</h6>
-                            <h4 class="mb-0">@Model.ClosingBalance.ToString("N2")</h4>
+                            <h6 class="text-warning text-dark fw-semibold mb-2">الرصيد الحالي (المتبقي)</h6>
+                            <h4 class="mb-0 fw-bold">@Model.ClosingBalance.ToString("N2")</h4>
                         </div>
                     </div>
                 </div>
             </div>
 
-            <div class="table-responsive">
-                <table class="table table-bordered table-striped table-hover">
-                    <thead class="table-dark">
+            <div class="table-responsive rounded-3 border">
+                <table class="table table-bordered table-striped table-hover mb-0">
+                    <thead class="table-dark text-center align-middle">
                         <tr>
                             <th>التاريخ</th>
                             <th>البيان</th>
@@ -57,24 +63,24 @@
                             <th>المتبقي</th>
                         </tr>
                     </thead>
-                    <tbody>
+                    <tbody class="text-center align-middle">
                         @foreach (var line in Model.Lines)
                         {
                             <tr>
                                 <td>@line.Date.ToString("dd/MM/yyyy", System.Globalization.CultureInfo.InvariantCulture)</td>
-                                <td>@line.Description</td>
+                                <td class="text-start">@line.Description</td>
                                 <td class="fw-bold">@line.TotalAmount.ToString("N2")</td>
-                                <td class="text-success">@line.PaidAmount.ToString("N2")</td>
-                                <td class="text-danger">@line.RemainingAmount.ToString("N2")</td>
+                                <td class="text-success fw-semibold">@line.PaidAmount.ToString("N2")</td>
+                                <td class="text-danger fw-semibold">@line.RemainingAmount.ToString("N2")</td>
                             </tr>
                         }
                     </tbody>
-                    <tfoot class="table-light">
+                    <tfoot class="table-light text-center">
                         <tr>
-                            <td colspan="2" class="text-end fw-bold">الإجمالي</td>
-                            <td class="fw-bold">@Model.TotalDebit.ToString("N2")</td>
+                            <td colspan="2" class="text-end fw-bold">الإجمالي المجمع</td>
+                            <td class="fw-bold text-danger">@Model.TotalDebit.ToString("N2")</td>
                             <td class="text-success fw-bold">@Model.TotalCredit.ToString("N2")</td>
-                            <td class="fw-bold">@Model.ClosingBalance.ToString("N2")</td>
+                            <td class="fw-bold fs-5">@Model.ClosingBalance.ToString("N2")</td>
                         </tr>
                     </tfoot>
                 </table>

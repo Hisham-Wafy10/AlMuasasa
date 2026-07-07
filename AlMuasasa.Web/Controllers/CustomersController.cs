@@ -3,6 +3,7 @@ using AlMuasasa.Web.Models.Customers;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using AlMuasasa.Application.Common.Exceptions;
+using AlMuasasa.Application.Features.Customers.DTOs;
 
 namespace AlMuasasa.Web.Controllers
 {
@@ -241,6 +242,8 @@ namespace AlMuasasa.Web.Controllers
             try
             {
                 var customer = await _customerService.GetByIdAsync(id);
+
+              
                 return View(customer);
             }
             catch (NotFoundException)
@@ -251,22 +254,26 @@ namespace AlMuasasa.Web.Controllers
 
         [HttpPost, ActionName("Delete")]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> DeleteConfirmed(int id, bool permanent = false)
+        public async Task<IActionResult> DeleteConfirmed(int id)
         {
             try
             {
-                await _customerService.DeleteAsync(id, permanent);
-                TempData["Success"] = "تمت العملية بنجاح";
+                await _customerService.DeleteAsync(id);
+                TempData["Success"] = "تم إيقاف التعامل مع العميل بنجاح ولن يظهر في القوائم بعد الآن.";
                 return RedirectToAction(nameof(Index));
+            }
+            catch (InvalidOperationException ex) // التقاط خطأ المديونية الذي كتبناه في الـ Service
+            {
+                TempData["Error"] = ex.Message;
+                return RedirectToAction(nameof(Delete), new { id = id });
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error deleting customer {Id}", id);
-                TempData["Error"] = ex.Message;
-                return RedirectToAction(nameof(Index));
+                TempData["Error"] = "حدث خطأ غير متوقع أثناء إيقاف العميل.";
+                return RedirectToAction(nameof(Delete), new { id = id });
             }
         }
-
         // دالة مساعدة لإعادة ملء قائمة الفواتير المتاحة عند حدوث أخطاء بالـ Validation
         private async Task PopulateAvailableInvoicesAsync(ProcessPaymentViewModel vm)
         {

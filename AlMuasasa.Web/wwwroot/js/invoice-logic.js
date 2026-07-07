@@ -133,7 +133,7 @@ function addToInvoice(product) {
 }
 
 function updateQty(index, val) {
-    invoiceItems[index].quantity = Math.max(1, parseInt(val) || 1);
+    invoiceItems[index].quantity = Math.max(0.01, parseFloat(val) || 1);
     renderInvoice();
     setTimeout(() => {
         $(`#qty-input-${index}`).focus().select();
@@ -163,23 +163,35 @@ function renderInvoice() {
     let total = 0;
 
     invoiceItems.forEach((item, index) => {
-        const subtotal = item.price * item.quantity * (1 - item.discountPct / 100);
+        // === التعديل هنا: حساب السعر بعد الخصم أولاً ===
+        const priceAfterDiscount = item.price * (1 - (item.discountPct / 100));
+        // حساب الإجمالي للسطر بناءً على السعر الجديد
+        const subtotal = priceAfterDiscount * item.quantity;
+
         total += subtotal;
 
         $body.append(`
             <tr class="item-row align-middle">
                 <td class="small fw-bold">${item.name}</td>
+                
                 <td>
                     <input type="number" id="qty-input-${index}"
                            class="form-control form-control-sm text-center qty-input mx-auto" 
-                           style="width:60px" value="${item.quantity}" 
+                           style="width:60px" value="${item.quantity}" step="0.01" min="0.01"
                            onchange="updateQty(${index}, this.value)">
                 </td>
+                
                 <td>
                     <input type="number" class="form-control form-control-sm text-center border-warning mx-auto" 
                            style="width:55px" value="${item.discountPct}" onchange="updateDiscount(${index}, this.value)">
                 </td>
+                
+                <td class="small fw-bold text-success text-center" title="السعر الأصلي: ${item.price}">
+                    ${priceAfterDiscount.toFixed(2)}
+                </td>
+
                 <td class="small fw-bold text-primary text-center">${subtotal.toFixed(2)}</td>
+                
                 <td class="text-center" style="width:50px">
                     <button type="button" class="btn btn-sm btn-danger" onclick="removeItem(${index})" title="حذف">
                         <i class="bi bi-x-lg"></i>
@@ -218,7 +230,20 @@ $('#btnSaveInvoice').on('click', async function () {
     });
 
     if (chosenStatus === undefined) return;
+
     const statusValue = (chosenStatus === true) ? 3 : 1;
+
+    // === التعديل المطلوب: التحقق من الدفع الآجل مع المسودة ===
+    if (statusValue === 1 && paymentType === 2) {
+        Swal.fire({
+            title: 'عملية غير صالحة',
+            text: 'لا يمكن حفظ الفاتورة كـ "مسودة" إذا كان نوع الدفع "آجل". يرجى تغيير نوع الدفع إلى "نقدي" أو حفظ الفاتورة بشكل نهائي.',
+            icon: 'warning',
+            confirmButtonText: 'حسناً'
+        });
+        return; // إيقاف العملية وعدم استكمال الحفظ
+    }
+    // ==========================================================
 
     let paidAmount = (statusValue === 3) ? totalAmount : 0;
 

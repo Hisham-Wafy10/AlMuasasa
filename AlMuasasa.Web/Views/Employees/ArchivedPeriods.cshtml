@@ -1,0 +1,69 @@
+﻿@using AlMuasasa.Domain.Entities
+@model IEnumerable<AlMuasasa.Domain.Entities.PayrollRecord>
+
+<div class="container-fluid p-3 p-md-4 w-100 text-end" dir="rtl" style="min-height:100vh;">
+
+    @* الرأس العلوي *@
+    <div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center mb-4 gap-3 border-bottom pb-3">
+        <div>
+            <h2 class="fw-bold m-0 text-dark"><i class="bi bi-archive-fill text-warning me-2"></i>أرشيف تصفية الحسابات</h2>
+            <h5 class="text-muted mt-1">الموظف: <span class="text-primary">@ViewBag.EmployeeName</span></h5>
+        </div>
+
+        <div>
+            <a asp-controller="Employees" asp-action="History" asp-route-id="@ViewBag.EmployeeId" class="btn btn-secondary px-4 py-2 shadow-sm rounded-3 fw-bold">
+                <i class="bi bi-arrow-right me-1"></i> العودة للسجل الحالي
+            </a>
+        </div>
+    </div>
+
+    @* جدول الفترات المؤرشفة الجاهزة *@
+    <div class="table-responsive shadow-sm rounded-3 bg-white border mt-2">
+        <table class="table table-hover mb-0 align-middle text-center text-nowrap">
+            <thead class="table-light text-secondary fw-bold">
+                <tr>
+                    <th class="text-end ps-4">اسم المدة / الفترة</th>
+                    <th>تاريخ الابتداء</th>
+                    <th>تاريخ الانتهاء</th>
+                    <th>أيام العمل (الحضور)</th>
+                    <th>أيام الغياب</th>
+                    <th>إجمالي الحوافز</th>
+                    <th>إجمالي السلف والخصومات</th>
+                    <th class="bg-primary bg-opacity-10 text-primary">الصافي المقبوض</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (!Model.Any())
+                {
+                    <tr>
+                        <td colspan="8" class="text-muted py-5 fs-6">
+                            <i class="bi bi-inbox text-muted d-block fs-2 mb-2"></i>
+                            لا توجد فترات تصفية مغلقة ومؤرشفة لهذا الموظف حتى الآن.
+                        </td>
+                    </tr>
+                }
+                else
+                {
+                    foreach (var p in Model.OrderByDescending(p => p.EndDate))
+                    {
+                        // حساب إجمالي الاستقطاعات (الخصومات المباشرة + السلف اليومية الكاش)
+                        var totalDeductionsAndAdvances = p.TotalDeductions + p.TotalAdvances;
+
+                        <tr>
+                            <td class="fw-bold text-end ps-4 text-dark">
+                                <i class="bi bi-folder-symlink text-warning me-2"></i>@p.PeriodName
+                            </td>
+                            <td class="text-secondary fw-semibold">@p.StartDate.ToString("yyyy/MM/dd" , System.Globalization.CultureInfo.InvariantCulture)</td>
+                            <td class="text-secondary fw-semibold">@p.EndDate.ToString("yyyy/MM/dd", System.Globalization.CultureInfo.InvariantCulture)</td>
+                            <td><span class="badge bg-success-subtle text-success rounded-3 px-2 py-1 fw-bold">@p.WorkedDays يوم</span></td>
+                            <td><span class="badge bg-danger-subtle text-danger rounded-3 px-2 py-1 fw-bold">@p.AbsentDays يوم</span></td>
+                            <td class="text-success fw-bold">+@p.TotalBonuses.ToString("N0") ج.م</td>
+                            <td class="text-danger fw-bold">-@totalDeductionsAndAdvances.ToString("N0") ج.م</td>
+                            <td class="bg-primary bg-opacity-10 text-primary fw-black fs-6">@p.NetSalary.ToString("N0") ج.م</td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

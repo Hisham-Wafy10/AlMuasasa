@@ -20,7 +20,7 @@
 
     .nav-card {
         transition: all 0.2s ease;
-        min-height: 220px;
+        min-height: 180px; /* تم تقليل الارتفاع قليلاً ليكون متناسقاً عند أخذ عرض أكبر */
     }
 
         .nav-card:hover {
@@ -75,20 +75,74 @@
         color: #15803d;
         font-weight: bold;
     }
+
+    /* === التصميم المتجاوب للجدول (موبايل وتابلت) === */
+    @@media (max-width: 991.98px) {
+        /* إخفاء رأس الجدول */
+        #invoiceTableContainer thead {
+            display: none;
+        }
+        /* تحويل الجدول والـ tbody لـ Block */
+        #invoiceTableContainer table,
+        #invoiceTableContainer tbody {
+            display: block;
+            width: 100%;
+        }
+        /* تصميم الصف ككارد بعرض الشاشة (أفقي) */
+        #invoiceTableContainer tr {
+            display: flex;
+            flex-wrap: wrap;
+            margin-bottom: 1rem;
+            background-color: #ffffff !important;
+            border: 1px solid #bfdbfe;
+            border-radius: 12px;
+            padding: 15px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+        }
+        /* الخلايا تاخد نص المساحة لتكون الكارد عريضة وليست طويلة جداً */
+        #invoiceTableContainer td {
+            display: flex;
+            flex-direction: column;
+            width: 50%;
+            border: none !important;
+            padding: 8px 5px;
+            text-align: right !important;
+        }
+            /* إضافة العناوين فوق كل قيمة في الموبايل */
+            #invoiceTableContainer td::before {
+                content: attr(data-label);
+                font-size: 0.85rem;
+                font-weight: bold;
+                color: #1d4ed8;
+                margin-bottom: 4px;
+            }
+            /* قسم الإجراءات يأخذ العرض بالكامل في أسفل الكارد */
+            #invoiceTableContainer td:last-child {
+                width: 100%;
+                flex-direction: row;
+                justify-content: flex-end;
+                align-items: center;
+                border-top: 1px solid #eff6ff !important;
+                margin-top: 10px;
+                padding-top: 15px;
+            }
+
+                #invoiceTableContainer td:last-child::before {
+                    display: none; /* إخفاء كلمة "الإجراءات" */
+                }
+    }
 </style>
 
 <div class="container-fluid py-4" dir="rtl">
-    <!-- Header & زر الرئيسية -->
-    <div class="d-flex justify-content-between align-items-center mb-4">
+    <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
         <h4 class="fw-bold text-primary mb-0">لوحة التحكم</h4>
-        <a asp-action="Index" asp-controller="Home" class="btn btn-primary btn-lg px-4 py-2 fw-bold shadow-sm">
+        <a asp-action="Index" asp-controller="Home" class="btn btn-primary px-4 py-2 fw-bold shadow-sm">
             <i class="bi bi-house-door-fill me-2"></i> الرئيسية
         </a>
     </div>
 
-    <!-- بطاقات التنقل -->
     <div class="row g-3 mb-4">
-        <div class="col-6 col-md-3">
+        <div class="col-12 col-md-4">
             <a asp-action="Create" asp-controller="SalesInvoices" class="text-decoration-none h-100 d-block">
                 <div class="card-bordered nav-card p-3 p-lg-4 d-flex flex-column justify-content-center align-items-center text-center h-100">
                     <i class="bi bi-receipt fs-1 text-success mb-2"></i>
@@ -96,7 +150,7 @@
                 </div>
             </a>
         </div>
-        <div class="col-6 col-md-3">
+        <div class="col-12 col-md-4">
             <a asp-action="Create" asp-controller="PurchaseInvoices" class="text-decoration-none h-100 d-block">
                 <div class="card-bordered nav-card p-3 p-lg-4 d-flex flex-column justify-content-center align-items-center text-center h-100">
                     <i class="bi bi-cart fs-1 text-primary mb-2"></i>
@@ -104,7 +158,7 @@
                 </div>
             </a>
         </div>
-        <div class="col-6 col-md-3">
+        <div class="col-12 col-md-4">
             <a asp-action="Create" asp-controller="ReturnInvoices" class="text-decoration-none h-100 d-block">
                 <div class="card-bordered nav-card p-3 p-lg-4 d-flex flex-column justify-content-center align-items-center text-center h-100">
                     <i class="bi bi-arrow-return-left fs-1 text-danger mb-2"></i>
@@ -114,18 +168,15 @@
         </div>
     </div>
 
-    <!-- شريط البحث -->
     <div class="card-bordered p-3 mb-3">
         <input type="text" id="invoiceSearch" class="form-control border-0 bg-light" placeholder="ابحث عن فاتورة..." />
     </div>
 
-    <!-- عنوان الجدول -->
     <div class="d-flex justify-content-between align-items-center mb-2">
         <h5 class="fw-bold text-primary">قائمة الفواتير</h5>
     </div>
 
-    <!-- الجدول -->
-    <div class="card-bordered p-0 overflow-hidden" id="invoiceTableContainer">
+    <div class="card-bordered p-0" id="invoiceTableContainer">
         <table class="table table-bordered table-row-spacing mb-0 align-middle">
             <thead>
                 <tr class="text-center">
@@ -140,25 +191,23 @@
             <tbody class="text-center">
                 @foreach (var invoice in Model)
                 {
-                <tr>
-                    <td>@invoice.Id</td>
-                        <td>
+                    <tr>
+                        <td data-label="رقم الفاتورة">@invoice.Id</td>
+                        <td data-label="العميل / التلفون">
                             @invoice.CustomerName<br />
-                            <small>@invoice.CustomerPhone</small>
+                            <small class="text-muted">@invoice.CustomerPhone</small>
                         </td>
-                        <td>
+                        <td data-label="نوع الفاتورة">
                             @if (invoice.InvoiceType == InvoiceType.Sales)
                             {
                                 <span class="badge badge-success">@invoice.TypeArabic</span>
                             }
                             else if (invoice.InvoiceType == InvoiceType.Purchase)
                             {
-
                                 <span class="badge badge-primary">@invoice.TypeArabic</span>
                             }
                             else if (invoice.InvoiceType == InvoiceType.Return)
                             {
-
                                 <span class="badge badge-danger">@invoice.TypeArabic</span>
                             }
                             else
@@ -166,19 +215,18 @@
                                 <span class="badge badge-primary">@invoice.TypeArabic</span>
                             }
                         </td>
-                        <td>
+                        <td data-label="حالة الفاتورة">
                             @if (invoice.Status == InvoiceStatus.Finalized)
                             {
                                 <span class="badge badge-info">@invoice.StatusArabic</span>
                             }
                             else if (invoice.Status == InvoiceStatus.Draft)
                             {
-
                                 <span class="badge badge-warning">@invoice.StatusArabic</span>
                             }
                         </td>
-                        <td class="text-price">ج.م @invoice.TotalAmount.ToString("N2")</td>
-                        <td>
+                        <td data-label="الإجمالي" class="text-price">ج.م @invoice.TotalAmount.ToString("N2")</td>
+                        <td data-label="الإجراءات">
                             <div class="btn-group" dir="ltr">
                                 <a asp-action="Preview" asp-controller="Invoices" asp-route-id="@invoice.Id"
                                    class="btn btn-outline-primary btn-sm px-3">عرض</a>
@@ -188,19 +236,19 @@
                                     <span class="visually-hidden">Toggle Dropdown</span>
                                 </button>
 
-                                    <ul class="dropdown-menu dropdown-menu-end text-end">
-                                        @{
-                                            var isDraft = invoice.Status == InvoiceStatus.Draft;
-                                            var controllerName = invoice.InvoiceType switch
-                                            {
-                                                InvoiceType.Sales => "SalesInvoices",
-                                                InvoiceType.Purchase => "PurchaseInvoices",
-                                                InvoiceType.Return => "ReturnInvoices",
-                                                _ => "Invoices"
-                                            };
-                                        }
+                                <ul class="dropdown-menu dropdown-menu-end text-end shadow-sm">
+                                    @{
+                                        var isDraft = invoice.Status == InvoiceStatus.Draft;
+                                        var controllerName = invoice.InvoiceType switch
+                                        {
+                                            InvoiceType.Sales => "SalesInvoices",
+                                            InvoiceType.Purchase => "PurchaseInvoices",
+                                            InvoiceType.Return => "ReturnInvoices",
+                                            _ => "Invoices"
+                                        };
+                                    }
 
-                                        <li>
+                                    <li>
                                         @{
                                             var amountStr = invoice.TotalAmount.ToString("F2", System.Globalization.CultureInfo.InvariantCulture);
                                             var paymentStr = invoice.PaymentType.ToString();
@@ -214,12 +262,10 @@
                                     <li><hr class="dropdown-divider"></li>
 
                                     <li>
-                                    <li>
                                         <button class="dropdown-item" type="button" onclick="deleteInvoice('@invoice.Id')">
                                             <i class="bi bi-trash3 me-2 text-danger"></i> حذف
                                         </button>
                                     </li>
-                                  
                                 </ul>
                             </div>
                         </td>
@@ -231,15 +277,10 @@
 </div>
 
 @section Scripts {
-
     <script>
-
-
-
-
         function getAntiForgeryToken() {
-                return document.querySelector('input[name="__RequestVerificationToken"]')?.value || '';
-            }
+            return document.querySelector('input[name="__RequestVerificationToken"]')?.value || '';
+        }
 
         $(document).ready(function () {
             $("#invoiceSearch").on("keyup", function () {
@@ -248,41 +289,41 @@
                     $(this).toggle($(this).text().toLowerCase().indexOf(value) > -1);
                 });
             });
-            });
+        });
 
         // دالة الحذف الكاملة المتوافقة مع الـ Handler
         async function deleteInvoice(invoiceId) {
-                const confirm = await Swal.fire({
-            title: 'هل أنت متأكد؟',
-        text: "لن تتمكن من استرجاع هذه الفاتورة بعد الحذف!",
-        icon: 'warning',
-        showCancelButton: true,
-        confirmButtonColor: '#dc3545',
-        cancelButtonColor: '#6c757d',
-        confirmButtonText: 'نعم، احذفها',
-        cancelButtonText: 'إلغاء'
+            const confirm = await Swal.fire({
+                title: 'هل أنت متأكد؟',
+                text: "لن تتمكن من استرجاع هذه الفاتورة بعد الحذف!",
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#dc3545',
+                cancelButtonColor: '#6c757d',
+                confirmButtonText: 'نعم، احذفها',
+                cancelButtonText: 'إلغاء'
+            });
+
+            if (!confirm.isConfirmed) return;
+
+            try {
+                const deleteUrl = '@Url.Action("Delete", "Invoices")/' + invoiceId;
+                const response = await fetch(deleteUrl, {
+                    method: 'POST',
+                    headers: {'RequestVerificationToken': getAntiForgeryToken() }
                 });
 
-        if (!confirm.isConfirmed) return;
-
-        try {
-                    const deleteUrl = '@Url.Action("Delete", "Invoices")/' + invoiceId;
-        const response = await fetch(deleteUrl, {
-            method: 'POST',
-        headers: {'RequestVerificationToken': getAntiForgeryToken() }
-                    });
-
-        const data = await response.json();
-        if (data.success) {
-            await Swal.fire('تم الحذف!', data.message || 'تم حذف الفاتورة بنجاح.', 'success');
-        location.reload();
-                    } else {
-            Swal.fire('فشل الحذف', data.message || 'حدث خطأ أثناء الحذف.', 'error');
-                    }
-                } catch (err) {
-            Swal.fire('خطأ', 'فشل الاتصال بالسيرفر', 'error');
+                const data = await response.json();
+                if (data.success) {
+                    await Swal.fire('تم الحذف!', data.message || 'تم حذف الفاتورة بنجاح.', 'success');
+                    location.reload();
+                } else {
+                    Swal.fire('فشل الحذف', data.message || 'حدث خطأ أثناء الحذف.', 'error');
                 }
+            } catch (err) {
+                Swal.fire('خطأ', 'فشل الاتصال بالسيرفر', 'error');
             }
+        }
 
         // ✅ دالة التحويل لنهائية مع إضافة توكن الحماية
         async function finalizeInvoice(invoiceId, invoiceType, totalAmountStr, paymentType) {
@@ -373,5 +414,4 @@
             }
         }
     </script>
-
 }

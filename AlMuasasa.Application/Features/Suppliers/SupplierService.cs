@@ -11,7 +11,6 @@ namespace AlMuasasa.Application.Features.Suppliers
     {
         private readonly IApplicationDbContext _context;
 
-        // اكتفينا بـ _context لتسهيل العمليات والـ Queries السريعة
         public SupplierService(IApplicationDbContext context)
         {
             _context = context;

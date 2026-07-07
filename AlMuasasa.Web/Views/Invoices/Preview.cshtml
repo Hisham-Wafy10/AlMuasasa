@@ -74,7 +74,6 @@
 </head>
 <body>
 
-    <!-- شريط الأدوات باستخدام Bootstrap -->
     <div class="container py-3 no-print d-flex justify-content-center gap-2 flex-wrap">
         <button class="btn btn-primary btn-sm" onclick="window.print()">🖨️ طباعة</button>
         <a class="btn btn-outline-secondary btn-sm" href="@Url.Action("Preview", new { id = Model.Id, size = "a4" })">A4</a>
@@ -84,12 +83,9 @@
     </div>
 
     <div class="invoice-container shadow-sm">
-        <!-- المنطقة الزرقاء: تحتوي كل البيانات الأساسية -->
         <div class="invoice-header p-3 text-white">
             <div class="row align-items-start g-2">
 
-                <!-- 1. أقصى اليمين: رقم الفاتورة وتحته بيانات العميل/المورد -->
-                <!-- text-start في الـ RTL تعني المحاذاة لليمين -->
                 <div class="col-4 text-start">
                     <span class="badge bg-white bg-opacity-25 px-3 py-2 fs-6 fw-normal">#@Model.Id</span>
                     <div class="mt-2 small opacity-75 lh-base">
@@ -112,7 +108,6 @@
                     </div>
                 </div>
 
-                <!-- 2. المنتصف: اسم المعرض ورقم الهاتف -->
                 <div class="col-4 text-center">
                     <h5 class="mb-0 fw-bold">@Model.StoreName</h5>
                     @if (!string.IsNullOrEmpty(Model.StorePhone))
@@ -121,14 +116,13 @@
                     }
                 </div>
 
-                <!-- 3. أقصى اليسار: نوع الفاتورة وتحته التاريخ ورقم الأصلية -->
-                <!-- text-end في الـ RTL تعني المحاذاة لليسار -->
                 <div class="col-4 text-end">
                     <span class="badge bg-white bg-opacity-25 px-3 py-2 fs-6 fw-normal">@Model.TypeLabel</span>
                     <div class="mt-2 small opacity-75">
-                        <div>@Model.InvoiceDate.ToString("HH:mm yyyy/MM/dd", CultureInfo.InvariantCulture)</div>
+                        <div dir="ltr" class="text-end">
+                            @Model.InvoiceDate.ToString("yyyy/MM/dd HH:mm", CultureInfo.InvariantCulture)
+                        </div>
 
-                        <!-- حقل رقم الفاتورة الأصلية يظهر فقط في المرتجع -->
                         @if (Model.TypeLabel.Contains("مرتجع") && Model.ParentInvoiceId.HasValue)
                         {
                             <div class="mt-2">
@@ -144,30 +138,48 @@
         </div>
 
         <div class="p-3">
-            <!-- جدول الأصناف (تمت إزالة table-borderless لتفعيل الحدود) -->
             <table class="table items-table mb-0 align-middle">
                 <thead class="bg-light text-dark small">
                     <tr>
+                        <th class="py-2 text-center" style="width: 40px;">#</th>
                         <th class="py-2 text-center">الصنف</th>
                         <th class="py-2 text-center">الكمية</th>
-                        <th class="py-2 text-center">السعر</th>
+                        @* <th class="py-2 text-center">السعر الأصلي</th>
+                        <th class="py-2 text-center">خصم %</th> *@
+                        <th class="py-2 text-center">سعر الوحدة </th>
                         <th class="py-2 text-center">الإجمالي</th>
                     </tr>
                 </thead>
                 <tbody>
+                    @{
+                        int index = 1;
+                    }
                     @foreach (var item in Model.Items)
                     {
+                        // حساب السعر بعد الخصم للطباعة
+                        // تأكد أن خاصية DiscountPct موجودة في كلاس InvoicePreviewDto.Item
+                        decimal discountPercentage = item.DiscountPct;
+                        decimal priceAfterDiscount = item.UnitPrice * (1 - (discountPercentage / 100m));
+
                         <tr>
+                            <td class="py-2 text-center fw-medium">@(index++)</td>
                             <td class="py-2 text-start fw-medium">@item.ProductName</td>
                             <td class="py-2 text-center">@item.Quantity</td>
-                            <td class="py-2 text-center">@item.UnitPrice.ToString("N2")</td>
-                            <td class="py-2 text-center fw-bold">@item.TotalPrice.ToString("N2")</td>
+
+                            @* <td class="py-2 text-center">@item.UnitPrice.ToString("N2")</td>
+
+                            <td class="py-2 text-center">
+                                @(discountPercentage > 0 ? $"{discountPercentage}%" : "-")
+                            </td> *@
+
+                            <td class="py-2 text-center fw-bold">@priceAfterDiscount.ToString("N2")</td>
+
+                            <td class="py-2 text-center fw-bold text-primary">@item.TotalPrice.ToString("N2")</td>
                         </tr>
                     }
                 </tbody>
             </table>
 
-            <!-- حقل الإجمالي في أسفل اليسار -->
             <div class="d-flex justify-content-end mt-4">
                 <div class="bg-light p-2 px-3 rounded" style="border: 1px solid #000; border-top: 3px solid #2563eb; min-width: 160px;">
                     <div class="d-flex justify-content-between align-items-center">
@@ -178,7 +190,6 @@
             </div>
         </div>
 
-        <!-- الجملة الأخيرة بلون أزرق فاتح -->
         <div class="bg-light py-2 text-center" style="color: #2563eb;">
             <small>شكراً لتعاملكم معنا - نتشرف بزيارتكم دائماً</small>
         </div>

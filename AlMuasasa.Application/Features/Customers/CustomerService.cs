@@ -111,30 +111,22 @@ namespace AlMuasasa.Application.Features.Customers
             return customer.Id;
         }
 
-        public async Task DeleteAsync(int id, bool permanent, CancellationToken cancellationToken = default)
+        public async Task DeleteAsync(int id, CancellationToken cancellationToken = default)
         {
             var customer = await _uow.Customers.GetByIdAsync(id, cancellationToken);
             if (customer == null)
                 throw new NotFoundException(nameof(Customer), id);
 
-            var relatedInvoices = await _uow.Invoices.FindAsync(i => i.CustomerId == id, cancellationToken);
-            bool hasRelatedInvoices = relatedInvoices.Any();
-            bool hasBalance = customer.CurrentDebt != 0;
+            // التحقق الصارم: لا يمكن الحذف (الإيقاف) إذا كان عليه ديون
+            if (customer.CurrentDebt != 0)
+            {
+                throw new InvalidOperationException("لا يمكن إيقاف التعامل مع العميل لوجود مديونية مستحقة أو أرصدة متبقية عليه. يجب تصفية الحساب أولاً.");
+            }
 
-            if (permanent)
-            {
-                if (hasRelatedInvoices || hasBalance)
-                {
-                    throw new InvalidOperationException("لا يمكن الحذف نهائيا لوجود حركات مالية او ديون مرتبطة بالعميل.");
-                }
-                _uow.Customers.Delete(customer);
-            }
-            else
-            {
-                customer.IsActive = false;
-                customer.UpdatedAt = DateTime.UtcNow;
-                _uow.Customers.Update(customer);
-            }
+            // تطبيق الـ Soft Delete
+            customer.IsActive = false;
+            customer.UpdatedAt = DateTime.UtcNow;
+            _uow.Customers.Update(customer);
 
             await _uow.SaveChangesAsync(cancellationToken);
         }

@@ -1,191 +1,94 @@
-﻿@model AlMuasasa.Application.Features.Customers.DTOs.CustomerDto
+﻿@using AlMuasasa.Application.Features.Customers.DTOs
+@model CustomerDto
+
 @{
-    ViewData["Title"] = "تأكيد حذف العميل";
+    ViewData["Title"] = "إيقاف التعامل مع العميل";
+    bool cannotDelete = Model.CurrentDebt != 0;
 }
 
-<div class="container-fluid py-4">
-    <!-- Header -->
+<div class="container py-4" dir="rtl" style="text-align: right;">
+
     <div class="d-flex justify-content-between align-items-center mb-4">
-        <h2><i class="bi bi-trash"></i> تأكيد حذف العميل</h2>
-        <a asp-action="Index" class="btn btn-secondary">
-            <i class="bi bi-arrow-left"></i> عودة للقائمة
+        <h3 class="fw-bold m-0 text-danger">
+            <i class="bi bi-exclamation-triangle-fill me-2"></i> تأكيد إيقاف العميل
+        </h3>
+        <a asp-action="Index" class="btn btn-outline-secondary rounded-3">
+            <i class="bi bi-arrow-right"></i> تراجع للقائمة
         </a>
     </div>
 
-    <!-- Warning Card -->
-    <div class="card shadow-sm border-danger">
-        <div class="card-header bg-danger text-white">
-            <h5 class="mb-0"><i class="bi bi-exclamation-triangle"></i> تحذير هام</h5>
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger rounded-3 shadow-sm">
+            <i class="bi bi-x-circle-fill me-2"></i> @TempData["Error"]
         </div>
-        <div class="card-body">
-            <div class="alert alert-warning">
-                <i class="bi bi-exclamation-circle"></i>
-                <strong>تنبيه:</strong> هذا الإجراء لا يمكن التراجع عنه. يرجى التأكد من رغبتك في حذف هذا العميل نهائياً.
-            </div>
+    }
 
-            <!-- Customer Info -->
-            <div class="row mb-4">
-                <div class="col-md-6">
-                    <h6 class="fw-bold">بيانات العميل:</h6>
-                    <table class="table table-borderless table-sm">
-                        <tr>
-                            <td class="text-muted">اسم العميل:</td>
-                            <td class="fw-bold">@Model.Name</td>
-                        </tr>
-                        <tr>
-                            <td class="text-muted">البريد الإلكتروني:</td>
-                            <td>@(Model.Email ?? "غير محدد")</td>
-                        </tr>
-                        <tr>
-                            <td class="text-muted">رقم الجوال:</td>
-                            <td>@(Model.PhoneNumber ?? "غير محدد")</td>
-                        </tr>
-                        <tr>
-                            
-                        </tr>
-                    </table>
+    <div class="row justify-content-center">
+        <div class="col-12 col-md-8">
+            <div class="card border-0 shadow-sm rounded-4 overflow-hidden mb-4">
+                <div class="card-header bg-light border-0 py-3">
+                    <h5 class="m-0 fw-bold">بيانات العميل المستهدف</h5>
                 </div>
-                <div class="col-md-6">
-                    <h6 class="fw-bold">إحصائيات العميل:</h6>
-                    <table class="table table-borderless table-sm">
-                        <tr>
-                            <td class="text-muted">إجمالي الفواتير:</td>
-@*                             <td class="fw-bold">@Model. فاتورة</td>
- *@                        </tr>
-                        
-                        <tr>
-                            <td class="text-muted">المستحقات:</td>
-@*                             <td class="fw-bold">@Model.OutstandingBalance.ToString("N2") ر.س</td>
- *@                        </tr>
-                    </table>
-                </div>
-            </div>
-
-            <!-- Related Data Warning -->
-            @if (ViewBag.HasRelatedInvoices == true)
-            {
-                <div class="alert alert-danger">
-                    <i class="bi bi-lock"></i>
-                    <strong>لا يمكن حذف هذا العميل!</strong>
-                    <br />
-                    يوجد @(ViewBag.RelatedInvoicesCount ?? 0) فاتورة مرتبطة بهذا العميل.
-                    <br />
-                    <small>يمكنك تعطيل العميل بدلاً من حذفه، أو حذف الفواتير المرتبطة أولاً.</small>
-                </div>
-
-                <!-- Alternative: Soft Delete -->
-                <div class="alert alert-info">
-                    <i class="bi bi-info-circle"></i>
-                    <strong>البديل الموصى به:</strong> تعطيل العميل بدلاً من حذفه
-                    <br />
-                    <small>سيظل العميل محفوظاً في النظام ولكن لن يظهر في القوائم الجديدة.</small>
-                </div>
-
-                <form asp-action="Delete" asp-route-id="@Model.Id" method="post" class="d-inline">
-                    <input type="hidden" name="Permanent" value="false" />
-                    <button type="submit" class="btn btn-warning">
-                        <i class="bi bi-x-circle"></i> تعطيل العميل (حذف ناعم)
-                    </button>
-                </form>
-            }
-            else
-            {
-                <!-- Delete Options -->
-                <div class="alert alert-info">
-                    <i class="bi bi-info-circle"></i>
-                    <strong>معلومات:</strong> لا توجد فواتير مرتبطة بهذا العميل. يمكنك الحذف بأمان.
-                </div>
-
-                <div class="row">
-                    <div class="col-md-6">
-                        <div class="card border-warning">
-                            <div class="card-body">
-                                <h6 class="card-title fw-bold"><i class="bi bi-toggle-off"></i> حذف ناعم (موصى به)</h6>
-                                <p class="card-text text-muted small">
-                                    سيتم تعطيل العميل فقط. يمكن استعادته لاحقاً. لن يظهر في القوائم والفواتير الجديدة.
-                                </p>
-                                <form asp-action="Delete" asp-route-id="@Model.Id" method="post">
-                                    <input type="hidden" name="Permanent" value="false" />
-                                    <button type="submit" class="btn btn-warning w-100">
-                                        <i class="bi bi-toggle-off"></i> تعطيل العميل
-                                    </button>
-                                </form>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="col-md-6">
-                        <div class="card border-danger">
-                            <div class="card-body">
-                                <h6 class="card-title fw-bold"><i class="bi bi-trash"></i> حذف نهائي</h6>
-                                <p class="card-text text-muted small">
-                                    سيتم حذف العميل نهائياً من قاعدة البيانات. لا يمكن استعادته.
-                                </p>
-                                <form asp-action="Delete" asp-route-id="@Model.Id" method="post"
-                                      onsubmit="return confirm('⚠️ تحذير: هذا الإجراء لا يمكن التراجع عنه. هل أنت متأكد تماماً؟');">
-                                    <input type="hidden" name="Permanent" value="true" />
-                                    <button type="submit" class="btn btn-danger w-100">
-                                        <i class="bi bi-trash"></i> حذف نهائي
-                                    </button>
-                                </form>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            }
-
-            <!-- Cancel Button -->
-            <div class="mt-4">
-                <a asp-action="Index" class="btn btn-outline-secondary">
-                    <i class="bi bi-x-circle"></i> إلغاء والعودة للقائمة
-                </a>
-            </div>
-        </div>
-    </div>
-
-    <!-- Additional Info -->
-    <div class="card shadow-sm mt-4">
-        <div class="card-header bg-light">
-            <h5 class="mb-0"><i class="bi bi-question-circle"></i> ماذا يحدث عند الحذف؟</h5>
-        </div>
-        <div class="card-body">
-            <div class="row">
-                <div class="col-md-6">
-                    <h6 class="fw-bold text-success"><i class="bi bi-check-circle"></i> الحذف الناعم (تعطيل)</h6>
-                    <ul class="small">
-                        <li>يظل العميل في قاعدة البيانات</li>
-                        <li>لا يظهر في القوائم والفواتير الجديدة</li>
-                        <li>يمكن استعادته في أي وقت</li>
-                        <li>الفواتير القديمة تظل كما هي</li>
-                    </ul>
-                </div>
-                <div class="col-md-6">
-                    <h6 class="fw-bold text-danger"><i class="bi bi-x-circle"></i> الحذف النهائي</h6>
-                    <ul class="small">
-                        <li>يُحذف العميل نهائياً من قاعدة البيانات</li>
-                        <li>لا يمكن استعادته أبداً</li>
-                        <li>قد يؤثر على تقارير المبيعات التاريخية</li>
-                        <li>غير مسموح إذا وجدت فواتير مرتبطة</li>
+                <div class="card-body p-4">
+                    <ul class="list-group list-group-flush">
+                        <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+                            <span class="text-muted">اسم العميل:</span>
+                            <span class="fw-bold">@Model.Name</span>
+                        </li>
+                        <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+                            <span class="text-muted">رقم الهاتف:</span>
+                            <span class="fw-semibold" dir="ltr">@Model.PhoneNumber</span>
+                        </li>
+                        <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+                            <span class="text-muted">البريد الإلكتروني:</span>
+                            <span>@Model.Email</span>
+                        </li>
+                       
+                        <li class="list-group-item d-flex justify-content-between align-items-center px-0 border-0 mt-2">
+                            <span class="text-muted fw-bold">المستحقات المتبقية (المديونية):</span>
+                            @if (cannotDelete)
+                            {
+                                <span class="fw-bold fs-5 text-danger">@Model.CurrentDebt.ToString("N2") ج.م</span>
+                            }
+                            else
+                            {
+                                <span class="fw-bold fs-5 text-success">لا يوجد (0.00 ج.م)</span>
+                            }
+                        </li>
                     </ul>
                 </div>
             </div>
+
+            <div class="card border-0 bg-danger bg-opacity-10 rounded-4">
+                <div class="card-body p-4">
+                    @if (cannotDelete)
+                    {
+                        <div class="text-danger fw-bold mb-0 text-center">
+                            <i class="bi bi-x-octagon-fill fs-4 d-block mb-2"></i>
+                            عذراً، لا يمكن إيقاف التعامل مع هذا العميل لوجود مديونية غير مسددة. يجب تصفية الحساب أولاً.
+                        </div>
+                    }
+                    else
+                    {
+                        <p class="text-danger fw-bold mb-4">
+                            <i class="bi bi-info-circle-fill me-1"></i> هل أنت متأكد من إيقاف التعامل مع هذا العميل؟
+                            <br>
+                            <small class="text-muted fw-normal">سيتم إخفاء العميل من الجداول والقوائم، ولن تتمكن من إنشاء أي فواتير جديدة باسمه، ولكن ستظل بياناته القديمة محفوظة في النظام.</small>
+                        </p>
+
+                        <form asp-action="Delete" method="post" class="d-flex justify-content-end gap-2">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" asp-for="Id" />
+                            <a asp-action="Index" class="btn btn-light rounded-3 px-4 fw-semibold">إلغاء</a>
+                            <button type="submit" class="btn btn-danger rounded-3 px-4 fw-bold shadow-sm">
+                                <i class="bi bi-trash-fill me-1"></i> تأكيد إيقاف العميل
+                            </button>
+                        </form>
+                    }
+                </div>
+            </div>
+
         </div>
     </div>
 </div>
-
-@section Scripts {
-    <script>
-        // 🔹 Additional confirmation before permanent delete
-        document.querySelectorAll('button[type="submit"]').forEach(btn => {
-            btn.addEventListener('click', function(e) {
-                const isPermanent = this.closest('form').querySelector('[name="Permanent"]')?.value === 'true';
-
-                if (isPermanent) {
-                    const confirmed = confirm('⚠️ تحذير أخير:\n\nأنت على وشك حذف هذا العميل نهائياً.\n\nهذا الإجراء لا يمكن التراجع عنه!\n\nهل أنت متأكد تماماً؟');
-                    if (!confirmed) {
-                        e.preventDefault();
-                    }
-                }
-            });
-        });
-    </script>
-}

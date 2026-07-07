@@ -12,8 +12,8 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace AlMuasasa.Infrastructure.Migrations
 {
     [DbContext(typeof(ApplicationDbContext))]
-    [Migration("20260521175507_UpdateRemaining")]
-    partial class UpdateRemaining
+    [Migration("20260703185254_MakeTheDateUnique")]
+    partial class MakeTheDateUnique
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -40,17 +40,33 @@ namespace AlMuasasa.Infrastructure.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
-                    b.Property<int?>("CustomerId")
+                    b.Property<int?>("InvoiceId")
                         .HasColumnType("int");
-
-                    b.Property<string>("Description")
-                        .HasColumnType("nvarchar(max)");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
 
+                    b.Property<string>("Notes")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int?>("PaymentId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("ReferenceId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ReferenceType")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int?>("ReturnInvoiceId")
+                        .HasColumnType("int");
+
                     b.Property<int?>("SupplierId")
                         .HasColumnType("int");
+
+                    b.Property<DateTime>("TransactionDate")
+                        .HasColumnType("datetime2");
 
                     b.Property<string>("TransactionType")
                         .IsRequired()
@@ -61,7 +77,11 @@ namespace AlMuasasa.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("CustomerId");
+                    b.HasIndex("InvoiceId");
+
+                    b.HasIndex("PaymentId");
+
+                    b.HasIndex("ReturnInvoiceId");
 
                     b.HasIndex("SupplierId");
 
@@ -86,16 +106,22 @@ namespace AlMuasasa.Infrastructure.Migrations
                     b.Property<DateTime>("Date")
                         .HasColumnType("datetime2");
 
+                    b.Property<decimal>("Deduction")
+                        .HasColumnType("decimal(18,2)");
+
                     b.Property<int>("EmployeeId")
                         .HasColumnType("int");
 
-                    b.Property<decimal>("WagePaid")
-                        .HasPrecision(18, 2)
-                        .HasColumnType("decimal(18,2)");
+                    b.Property<bool>("IsSettled")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("EmployeeId");
+                    b.HasIndex("EmployeeId", "Date")
+                        .IsUnique();
 
                     b.ToTable("AttendanceRecords");
                 });
@@ -206,7 +232,20 @@ namespace AlMuasasa.Infrastructure.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
-                    b.Property<decimal>("DailyWage")
+                    b.Property<int>("AllowedLeaveDays")
+                        .HasColumnType("int");
+
+                    b.Property<decimal?>("DailyWage")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("EmployeeType")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<decimal?>("MinAttendanceDays")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal?>("MonthlySalary")
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<string>("Name")
@@ -374,6 +413,67 @@ namespace AlMuasasa.Infrastructure.Migrations
                     b.HasIndex("ProductId");
 
                     b.ToTable("InvoiceItems", (string)null);
+                });
+
+            modelBuilder.Entity("AlMuasasa.Domain.Entities.PayrollRecord", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("AbsentDays")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("BaseSalaryOrWageSnapshot")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<decimal>("DailyRate")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int>("DeductedDays")
+                        .HasColumnType("int");
+
+                    b.Property<int>("EmployeeId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("EndDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<decimal?>("MinAttendanceDaysSnapshot")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("NetSalary")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("PeriodName")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("StartDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<decimal>("TotalAdvances")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("TotalBonuses")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("TotalDeductions")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int>("WorkedDays")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EmployeeId");
+
+                    b.ToTable("PayrollRecords");
                 });
 
             modelBuilder.Entity("AlMuasasa.Domain.Entities.Product", b =>
@@ -591,11 +691,11 @@ namespace AlMuasasa.Infrastructure.Migrations
                         new
                         {
                             Id = 1,
-                            CreatedAt = new DateTime(2026, 5, 21, 17, 54, 51, 375, DateTimeKind.Utc).AddTicks(9521),
+                            CreatedAt = new DateTime(2026, 7, 3, 18, 52, 24, 824, DateTimeKind.Utc).AddTicks(1697),
                             CurrentBalance = 0m,
                             IsActive = true,
                             Name = "خزنة المحل",
-                            UpdatedAt = new DateTime(1, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified)
+                            UpdatedAt = new DateTime(2026, 7, 3, 18, 52, 24, 824, DateTimeKind.Utc).AddTicks(1704)
                         });
                 });
 
@@ -772,17 +872,27 @@ namespace AlMuasasa.Infrastructure.Migrations
 
             modelBuilder.Entity("AlMuasasa.Domain.Entities.AccountTransaction", b =>
                 {
-                    b.HasOne("AlMuasasa.Domain.Entities.Customer", "Customer")
+                    b.HasOne("AlMuasasa.Domain.Entities.Invoice", "Invoice")
                         .WithMany()
-                        .HasForeignKey("CustomerId");
+                        .HasForeignKey("InvoiceId");
 
-                    b.HasOne("AlMuasasa.Domain.Entities.Supplier", "Supplier")
+                    b.HasOne("Payment", "Payment")
+                        .WithMany()
+                        .HasForeignKey("PaymentId");
+
+                    b.HasOne("AlMuasasa.Domain.Entities.Invoice", "ReturnInvoice")
+                        .WithMany()
+                        .HasForeignKey("ReturnInvoiceId");
+
+                    b.HasOne("AlMuasasa.Domain.Entities.Supplier", null)
                         .WithMany("Transactions")
                         .HasForeignKey("SupplierId");
 
-                    b.Navigation("Customer");
+                    b.Navigation("Invoice");
 
-                    b.Navigation("Supplier");
+                    b.Navigation("Payment");
+
+                    b.Navigation("ReturnInvoice");
                 });
 
             modelBuilder.Entity("AlMuasasa.Domain.Entities.AttendanceRecord", b =>
@@ -850,6 +960,17 @@ namespace AlMuasasa.Infrastructure.Migrations
                     b.Navigation("Invoice");
 
                     b.Navigation("Product");
+                });
+
+            modelBuilder.Entity("AlMuasasa.Domain.Entities.PayrollRecord", b =>
+                {
+                    b.HasOne("AlMuasasa.Domain.Entities.Employee", "Employee")
+                        .WithMany("PayrollRecords")
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Employee");
                 });
 
             modelBuilder.Entity("AlMuasasa.Domain.Entities.Product", b =>
@@ -924,6 +1045,8 @@ namespace AlMuasasa.Infrastructure.Migrations
             modelBuilder.Entity("AlMuasasa.Domain.Entities.Employee", b =>
                 {
                     b.Navigation("AttendanceRecords");
+
+                    b.Navigation("PayrollRecords");
                 });
 
             modelBuilder.Entity("AlMuasasa.Domain.Entities.Invoice", b =>

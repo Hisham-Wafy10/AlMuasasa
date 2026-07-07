@@ -1,132 +1,397 @@
 @model IEnumerable<AlMuasasa.Domain.Entities.Employee>
+@using AlMuasasa.Domain.Entities
 
-<div class="d-flex" style="min-height:100vh;">
-    <div class="sidebar-custom p-3" style="width:220px; min-height:100vh; background-color: #f8f9fa; border-left: 1px solid #dee2e6;">
-        <h5 class="text-secondary mb-4">القائمة الرئيسية</h5>
-        <ul class="nav nav-pills flex-column">
-            <li class="nav-item mb-2">
-                <a asp-controller="Customers" asp-action="Index" class="nav-link text-dark shadow-sm bg-white"><i class="bi bi-people me-2"></i> العملاء</a>
+@{
+    ViewData["Title"] = "إدارة الموظفين";
+}
+
+<style>
+    /* تأثيرات التدرج والألوان */
+    .btn-gradient-attendance {
+        background: linear-gradient(135deg, #20bf6b, #05c46b);
+        color: white !important;
+        border: none;
+        transition: all 0.3s ease;
+    }
+
+    .btn-gradient-history {
+        background: linear-gradient(135deg, #0abde3, #10ac84);
+        color: white !important;
+        border: none;
+        transition: all 0.3s ease;
+    }
+
+    .btn-gradient-edit {
+        background: linear-gradient(135deg, #ff9f43, #f1a93e);
+        color: white !important;
+        border: none;
+        transition: all 0.3s ease;
+    }
+
+    .btn-gradient-delete {
+        background: linear-gradient(135deg, #ee5253, #ff4d4d);
+        color: white !important;
+        border: none;
+        transition: all 0.3s ease;
+    }
+
+        .btn-gradient-attendance:hover,
+        .btn-gradient-history:hover,
+        .btn-gradient-edit:hover,
+        .btn-gradient-delete:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            opacity: 0.9;
+        }
+
+    .sidebar-custom {
+        background: linear-gradient(180deg, #f8f9fa 0%, #e9ecef 100%);
+    }
+
+    .table-responsive {
+        border-radius: 12px;
+        overflow: hidden;
+    }
+
+    /* Responsive Table to Cards Optimized for RTL */
+    @@media (max-width: 767.98px) {
+        .table thead {
+            display: none;
+        }
+
+        .table tbody tr {
+            display: block;
+            margin-bottom: 20px;
+            border: 1px solid #dee2e6;
+            border-radius: 12px;
+            padding: 16px;
+            background: #fff;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+        }
+
+        .table tbody td {
+            display: flex !important;
+            justify-content: space-between !important;
+            align-items: center !important;
+            text-align: right !important;
+            border: none !important;
+            padding: 10px 0 !important;
+            border-bottom: 1px dashed #e9ecef !important;
+        }
+            /* تنسيق خاص بخلية العمليات داخل الكارد لمنع انكماش الأزرار */
+            .table tbody td[data-label="العمليات"] {
+                flex-direction: column !important;
+                align-items: flex-start !important;
+                gap: 12px !important;
+                border-bottom: none !important;
+                padding-bottom: 0 !important;
+            }
+
+            .table tbody td:before {
+                content: attr(data-label);
+                font-weight: 700;
+                color: #6c757d;
+            }
+            /* جعل حاوية الأزرار تأخذ العرض الكامل للكارد في الموبايل */
+            .table tbody td[data-label="العمليات"] > div.row {
+                max-width: 100% !important;
+                width: 100% !important;
+                margin: 0 !important;
+            }
+    }
+</style>
+
+<div class="d-flex flex-column flex-lg-row" style="min-height:100vh; text-align: right;" dir="rtl">
+    <!-- القائمة الجانبية -->
+    <div class="sidebar-custom p-3 border-start flex-shrink-0" style="width: 100%; max-width: 250px;">
+        <h5 class="text-secondary mb-4 fw-bold">القائمة الرئيسية</h5>
+        <ul class="nav nav-pills flex-column gap-2">
+            <li class="nav-item">
+                <a asp-controller="Customers" asp-action="Index" class="nav-link text-dark shadow-sm bg-white rounded-3">
+                    <i class="bi bi-people me-2 text-primary"></i> العملاء
+                </a>
             </li>
-            <li class="nav-item mb-2">
-                <a asp-controller="Suppliers" asp-action="Index" class="nav-link text-dark shadow-sm bg-white"><i class="bi bi-truck me-2"></i> الموردين</a>
+            <li class="nav-item">
+                <a asp-controller="Suppliers" asp-action="Index" class="nav-link text-dark shadow-sm bg-white rounded-3">
+                    <i class="bi bi-truck me-2 text-success"></i> الموردين
+                </a>
             </li>
-            <li class="nav-item mb-2">
-                <a asp-controller="Employees" asp-action="Index" class="nav-link text-dark shadow-sm bg-white active"><i class="bi bi-person-badge me-2"></i> الموظفين</a>
+            <li class="nav-item">
+                <a asp-controller="Employees" asp-action="Index" class="nav-link text-white shadow-sm bg-primary rounded-3 active">
+                    <i class="bi bi-person-badge me-2"></i> الموظفين
+                </a>
             </li>
         </ul>
     </div>
 
-    <div class="flex-grow-1 p-4">
-        <div class="d-flex justify-content-between align-items-center mb-4">
-            <h2>إدارة الموظفين</h2>
-            <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addEmpModal">
-                <i class="bi bi-plus-circle"></i> موظف جديد
+    <!-- المحتوى الرئيسي -->
+    <div class="flex-grow-1 p-3 p-md-4 w-100">
+        <div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center mb-4 gap-3">
+            <h2 class="fw-bold m-0 text-dark">
+                <i class="bi bi-people-fill text-primary me-2"></i>إدارة الموظفين
+            </h2>
+            <button class="btn btn-primary px-4 py-2 shadow-sm rounded-3 fw-bold"
+                    data-bs-toggle="modal" data-bs-target="#addEmpModal">
+                <i class="bi bi-plus-circle me-1"></i> إضافة موظف جديد
             </button>
         </div>
 
-        <table class="table table-hover bg-white shadow-sm border rounded">
-            <thead class="table-light">
-                <tr>
-                    <th>الاسم</th>
-                    <th>رقم الهاتف</th>
-                    <th>اليومية</th>
-                    <th>العمليات</th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach (var item in Model)
-                {
+        <!-- الجدول -->
+        <div class="table-responsive shadow-sm bg-white border">
+            <table class="table table-hover mb-0 align-middle text-nowrap text-center">
+                <thead class="table-light text-secondary">
                     <tr>
-                        <td>@item.Name</td>
-                        <td>@item.PhoneNumber</td>
-                        <td>@item.DailyWage.ToString("N0") ج.م</td>
-                        <td>
-                            <button class="btn btn-success btn-sm" data-bs-toggle="modal" data-bs-target="#attModal_@item.Id">حضور اليوم</button>
-                            <a asp-action="History" asp-route-id="@item.Id" class="btn btn-info btn-sm">السجل</a>
-                            <button class="btn btn-warning btn-sm" data-bs-toggle="modal" data-bs-target="#editModal_@item.Id">تعديل</button>
-                            <button class="btn btn-danger btn-sm" onclick="deleteEmployee(@item.Id, '@item.Name')">حذف</button>
-                        </td>
+                        <th class="text-end ps-4">اسم الموظف</th>
+                        <th>رقم الهاتف</th>
+                        <th>نظام العمل</th>
+                        <th>الأجر / الراتب</th>
+                        <th style="min-width: 240px;">العمليات</th>
                     </tr>
-                }
-            </tbody>
-        </table>
+                </thead>
+                <tbody>
+                    @foreach (var item in Model)
+                    {
+                        <tr>
+                            <td class="fw-bold text-end ps-4 text-dark" data-label="اسم الموظف">@item.Name</td>
+                            <td class="fw-semibold text-secondary" data-label="رقم الهاتف">@item.PhoneNumber</td>
+                            <td data-label="نظام العمل">
+                                @if (item.EmployeeType == EmployeeType.Daily)
+                                {
+                                    <span class="badge bg-info-subtle text-info px-2 py-1 rounded-3 fw-bold">يومية</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-primary-subtle text-primary px-2 py-1 rounded-3 fw-bold">شهري</span>
+                                }
+                            </td>
+                            <td class="fw-bold text-success" data-label="الأجر / الراتب">
+                                @if (item.EmployeeType == EmployeeType.Daily)
+                                {
+                                    <span>@item.DailyWage?.ToString("N0") ج.م / يوم</span>
+                                }
+                                else
+                                {
+                                    <span>@item.MonthlySalary?.ToString("N0") ج.م / شهر</span>
+                                }
+                            </td>
+                            <td class="p-2" data-label="العمليات">
+                                <div class="row g-2 justify-content-center" style="max-width: 260px; margin: 0 auto;" dir="rtl">
+                                    <!-- حضور -->
+                                    <div class="col-6 col-sm-6">
+                                        <button class="btn btn-gradient-attendance btn-sm w-100 py-2 rounded-3 d-flex align-items-center justify-content-center gap-1"
+                                                data-bs-toggle="modal" data-bs-target="#attModal_@item.Id">
+                                            <i class="bi bi-calendar-check"></i>
+                                            <span>حضور</span>
+                                        </button>
+                                    </div>
+                                    <!-- السجل -->
+                                    <div class="col-6 col-sm-6">
+                                        <a asp-action="History" asp-route-id="@item.Id"
+                                           class="btn btn-gradient-history btn-sm w-100 py-2 rounded-3 d-flex align-items-center justify-content-center gap-1">
+                                            <i class="bi bi-clock-history"></i>
+                                            <span>السجل</span>
+                                        </a>
+                                    </div>
+                                    <!-- تعديل -->
+                                    <div class="col-6 col-sm-6">
+                                        <button class="btn btn-gradient-edit btn-sm w-100 py-2 rounded-3 d-flex align-items-center justify-content-center gap-1"
+                                                data-bs-toggle="modal" data-bs-target="#editModal_@item.Id">
+                                            <i class="bi bi-pencil-square"></i>
+                                            <span>تعديل</span>
+                                        </button>
+                                    </div>
+                                    <!-- حذف -->
+                                    <div class="col-6 col-sm-6">
+                                        <button class="btn btn-gradient-delete btn-sm w-100 py-2 rounded-3 d-flex align-items-center justify-content-center gap-1"
+                                                onclick="deleteEmployee(@item.Id, '@item.Name.Replace("'", "\\'")')">
+                                            <i class="bi bi-trash3"></i>
+                                            <span>حذف</span>
+                                        </button>
+                                    </div>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
     </div>
 </div>
 
-<div class="modal fade" id="addEmpModal">
-    <div class="modal-dialog">
-        <form asp-action="Create" method="post" class="modal-content text-end">
-            <div class="modal-header"><h5>إضافة موظف جديد</h5></div>
-            <div class="modal-body">
-                <div class="mb-2">
-                    <label class="form-label">اسم الموظف:</label>
-                    <input name="Name" class="form-control" required />
-                </div>
-                <div class="mb-2">
-                    <label class="form-label">رقم الهاتف:</label>
-                    <input name="PhoneNumber" class="form-control" required />
-                </div>
-                <div class="mb-2">
-                    <label class="form-label">قيمة اليومية الثابتة:</label>
-                    <input name="DailyWage" type="number" class="form-control" required />
+<!-- ==================== مودال إضافة موظف ==================== -->
+<div class="modal fade" id="addEmpModal" tabindex="-1" aria-labelledby="addEmpModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <form asp-action="Create" method="post" class="modal-content text-end border-0 shadow-lg rounded-4">
+            <div class="modal-header bg-light border-0 rounded-top-4">
+                <h5 class="modal-title fw-bold" id="addEmpModalLabel">إضافة موظف جديد</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-4">
+                <div class="row g-3">
+                    <div class="col-12">
+                        <label class="form-label fw-semibold">اسم الموظف</label>
+                        <input name="Name" class="form-control rounded-3" required />
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label fw-semibold">رقم الهاتف</label>
+                        <input name="PhoneNumber" class="form-control rounded-3" required />
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label fw-semibold">نظام التوظيف</label>
+                        <select name="EmployeeType" class="form-select rounded-3"
+                                onchange="toggleWageInputs(this, 'add')">
+                            <option value="1">أجر يومي</option>
+                            <option value="2">راتب شهري ثابت</option>
+                        </select>
+                    </div>
+
+                    <!-- حقل الحد الأدنى لأيام الحضور (شهري فقط) -->
+                    <div class="col-12 min-attendance-group-add" style="display: none;">
+                        <label class="form-label fw-semibold">الحد الأدنى لأيام الحضور (شهرياً)</label>
+                        <input name="MinAttendanceDays" type="number" class="form-control rounded-3" value="20" min="1" />
+                    </div>
+
+                    <div class="col-12">
+                        <label class="form-label fw-semibold">رصيد الإجازات المسموح بها شهرياً</label>
+                        <input name="AllowedLeaveDays" type="number" class="form-control rounded-3" value="4" min="0" required />
+                    </div>
+
+                    <!-- الأجر اليومي -->
+                    <div class="col-12 daily-input-group-add">
+                        <label class="form-label fw-semibold">قيمة اليومية (ج.م)</label>
+                        <input name="DailyWage" type="number" step="0.01" class="form-control rounded-3 daily-input" required />
+                    </div>
+
+                    <!-- الراتب الشهري -->
+                    <div class="col-12 monthly-input-group-add" style="display: none;">
+                        <label class="form-label fw-semibold">الراتب الشهري (ج.م)</label>
+                        <input name="MonthlySalary" type="number" step="0.01" class="form-control rounded-3 monthly-input" />
+                    </div>
                 </div>
             </div>
-            <div class="modal-footer"><button type="submit" class="btn btn-primary">حفظ</button></div>
+            <div class="modal-footer border-0 bg-light rounded-bottom-4">
+                <button type="button" class="btn btn-secondary rounded-3" data-bs-dismiss="modal">إلغاء</button>
+                <button type="submit" class="btn btn-primary rounded-3 px-4">حفظ الموظف</button>
+            </div>
         </form>
     </div>
 </div>
 
+<!-- ==================== مودالات التعديل والحضور ==================== -->
 @foreach (var item in Model)
 {
-    <div class="modal fade" id="attModal_@item.Id">
-        <div class="modal-dialog">
-            <form asp-action="RegisterAttendance" method="post" class="modal-content text-end">
+    <!-- مودال التعديل -->
+    <div class="modal fade" id="editModal_@item.Id" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+            <form asp-action="Edit" method="post" class="modal-content text-end border-0 shadow-lg rounded-4">
                 <input type="hidden" name="id" value="@item.Id" />
-                <div class="modal-header"><h5>تأكيد حضور: @item.Name</h5></div>
-                <div class="modal-body">
-                    <div class="mb-3">
-                        <label class="form-label">الحوافز الإضافية:</label>
-                        <input type="number" name="bonus" value="0" class="form-control" />
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label text-danger">السلف / الخصومات:</label>
-                        <input type="number" name="advance" value="0" class="form-control" />
+                <div class="modal-header bg-light border-0 rounded-top-4">
+                    <h5 class="modal-title fw-bold">تعديل بيانات: @item.Name</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <div class="row g-3">
+                        <div class="col-12">
+                            <label class="form-label fw-semibold">اسم الموظف</label>
+                            <input name="name" value="@item.Name" class="form-control rounded-3" required />
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label fw-semibold">رقم الهاتف</label>
+                            <input name="phoneNumber" value="@item.PhoneNumber" class="form-control rounded-3" required />
+                        </div>
+                        @* <div class="col-12">
+                            <label class="form-label fw-semibold">نظام التوظيف</label>
+                            <select name="employeeType" class="form-select rounded-3"
+                                    onchange="toggleWageInputs(this, '@item.Id')">
+                                @if (item.EmployeeType == EmployeeType.Daily)
+                                {
+                                    <option value="1" selected>أجر يومي</option>
+                                    <option value="2">راتب شهري ثابت</option>
+                                }
+                                else
+                                {
+                                    <option value="1">أجر يومي</option>
+                                    <option value="2" selected>راتب شهري ثابت</option>
+                                }
+                            </select>
+                        </div> *@
+
+                        <!-- الحد الأدنى لأيام الحضور -->
+                        <div class="col-12 min-attendance-group-@item.Id"
+                             style="@(item.EmployeeType == EmployeeType.Monthly ? "display:block;" : "display:none;")">
+                            <label class="form-label fw-semibold">الحد الأدنى لأيام الحضور (شهرياً)</label>
+                            <input name="minAttendanceDays" type="number" value="@item.MinAttendanceDays"
+                                   class="form-control rounded-3" min="1" />
+                        </div>
+
+                        <div class="col-12">
+                            <label class="form-label fw-semibold">رصيد الإجازات المسموح بها شهرياً</label>
+                            <input name="allowedLeaveDays" type="number" value="@item.AllowedLeaveDays"
+                                   class="form-control rounded-3" min="0" required />
+                        </div>
+
+                        <!-- اليومية -->
+                        <div class="col-12 daily-input-group-@item.Id"
+                             style="@(item.EmployeeType == EmployeeType.Daily ? "display:block;" : "display:none;")">
+                            <label class="form-label fw-semibold">قيمة اليومية (ج.م)</label>
+                            <input name="dailyWage" type="number" step="0.01" value="@item.DailyWage"
+                                   class="form-control rounded-3" @(item.EmployeeType == EmployeeType.Daily ? "required" : "") />
+                        </div>
+
+                        <!-- الراتب الشهري -->
+                        <div class="col-12 monthly-input-group-@item.Id"
+                             style="@(item.EmployeeType == EmployeeType.Monthly ? "display:block;" : "display:none;")">
+                            <label class="form-label fw-semibold">الراتب الشهري (ج.م)</label>
+                            <input name="monthlySalary" type="number" step="0.01" value="@item.MonthlySalary"
+                                   class="form-control rounded-3" @(item.EmployeeType == EmployeeType.Monthly ? "required" : "") />
+                        </div>
                     </div>
                 </div>
-                <div class="modal-footer">
-                    <button type="submit" class="btn btn-success">تسجيل الحضور</button>
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">إلغاء</button>
+                <div class="modal-footer border-0 bg-light rounded-bottom-4">
+                    <button type="button" class="btn btn-secondary rounded-3" data-bs-dismiss="modal">إلغاء</button>
+                    <button type="submit" class="btn btn-warning text-dark fw-bold rounded-3 px-4">حفظ التعديلات</button>
                 </div>
             </form>
         </div>
     </div>
-}
 
-@* Edit Modals *@
-@foreach (var item in Model)
-{
-    <div class="modal fade" id="editModal_@item.Id">
-        <div class="modal-dialog">
-            <form asp-action="Edit" method="post" class="modal-content text-end">
+    <!-- مودال تسجيل الحضور -->
+    <div class="modal fade" id="attModal_@item.Id" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+            <form asp-action="RegisterAttendance" method="post"
+                  class="attendance-ajax-form modal-content text-end border-0 shadow-lg rounded-4">
                 <input type="hidden" name="id" value="@item.Id" />
-                <div class="modal-header"><h5>تعديل بيانات: @item.Name</h5></div>
-                <div class="modal-body">
-                    <div class="mb-2">
-                        <label class="form-label">اسم الموظف:</label>
-                        <input name="name" value="@item.Name" class="form-control" required />
+                <div class="modal-header bg-success bg-opacity-10 border-0 rounded-top-4">
+                    <h5 class="modal-title fw-bold text-success">
+                        <i class="bi bi-calendar-check me-2"></i>تسجيل حركة: @item.Name
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">حالة الحضور اليوم:</label>
+                        <select name="status" class="form-select rounded-3">
+                            <option value="1">حاضر (Present)</option>
+                            <option value="2">غائب (Absent)</option>
+                            <option value="3">إجازة رسمية / مسموح بها (Official Leave)</option>
+                        </select>
                     </div>
-                    <div class="mb-2">
-                        <label class="form-label">رقم الهاتف:</label>
-                        <input name="phoneNumber" value="@item.PhoneNumber" class="form-control" required />
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold text-success">الحوافز والمكافآت:</label>
+                        <input type="number" name="bonus" value="0" step="0.01" class="form-control rounded-3" />
                     </div>
-                    <div class="mb-2">
-                        <label class="form-label">قيمة اليومية الثابتة:</label>
-                        <input name="dailyWage" type="number" value="@item.DailyWage" class="form-control" required />
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold text-danger">الخصومات المباشرة:</label>
+                        <input type="number" name="deduction" value="0" step="0.01" class="form-control rounded-3" />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold text-danger">السلف اليومية الكاش:</label>
+                        <input type="number" name="advance" value="0" step="0.01" class="form-control rounded-3" />
                     </div>
                 </div>
-                <div class="modal-footer">
-                    <button type="submit" class="btn btn-primary">حفظ التعديلات</button>
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">إلغاء</button>
+                <div class="modal-footer border-0 bg-light rounded-bottom-4">
+                    <button type="button" class="btn btn-secondary rounded-3" data-bs-dismiss="modal">إلغاء</button>
+                    <button type="submit" class="btn btn-success rounded-3 px-4">تأكيد التسجيل</button>
                 </div>
             </form>
         </div>
@@ -134,26 +399,5 @@
 }
 
 @section Scripts {
-    <script>
-        async function deleteEmployee(id, name) {
-            const result = await Swal.fire({
-                title: 'هل أنت متأكد؟',
-                text: `سيتم حذف الموظف "${name}" وجميع سجلات حضوره نهائياً!`,
-                icon: 'warning',
-                showCancelButton: true,
-                confirmButtonColor: '#dc3545',
-                cancelButtonColor: '#6c757d',
-                confirmButtonText: 'نعم، احذف',
-                cancelButtonText: 'إلغاء'
-            });
-
-            if (result.isConfirmed) {
-                const form = document.createElement('form');
-                form.method = 'POST';
-                form.action = '/Employees/Delete/' + id;
-                document.body.appendChild(form);
-                form.submit();
-            }
-        }
-    </script>
+    <script src="~/js/EmployeeIndex.js"></script>
 }

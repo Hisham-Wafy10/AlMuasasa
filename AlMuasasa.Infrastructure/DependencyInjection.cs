@@ -1,4 +1,5 @@
 using AlMuasasa.Application.Common.Interfaces;
+using AlMuasasa.Application.Features.Employees;
 using AlMuasasa.Domain.Interfaces;
 using AlMuasasa.Infrastructure.Data;
 using AlMuasasa.Infrastructure.Repositories;
@@ -22,6 +23,7 @@ namespace AlMuasasa.Infrastructure
                 provider.GetRequiredService<ApplicationDbContext>());
 
             services.AddScoped<IUnitOfWork, UnitOfWork>();
+            services.AddScoped<IEmployeeService, EmployeeService>();
 
             return services;
         }

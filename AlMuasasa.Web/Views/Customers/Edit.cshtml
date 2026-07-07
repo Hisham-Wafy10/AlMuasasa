@@ -1,0 +1,101 @@
+﻿@model CreateCustomerViewModel
+@* ملاحظة: إذا كان الـ ViewModel في مجلد مخصص، قم بتعديل السطر الأعلى ليشمل الـ Namespace الصحيح، مثل: @model AlMuasasa.Web.Models.CreateCustomerViewModel *@
+
+@{
+    ViewData["Title"] = "تعديل بيانات العميل";
+}
+
+<div class="container py-4" dir="rtl" style="text-align: right;">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h3 class="fw-bold m-0 text-dark">
+            <i class="bi bi-pencil-square text-warning me-2"></i>تعديل بيانات العميل: <span class="text-primary">@Model.Name</span>
+        </h3>
+        <a asp-action="Index" class="btn btn-outline-secondary rounded-3 shadow-sm d-flex align-items-center gap-1">
+            <i class="bi bi-arrow-right"></i> العودة للدنيا / القائمة
+        </a>
+    </div>
+
+    <div class="row justify-content-center">
+        <div class="col-12 col-lg-9">
+            <div class="card border-0 shadow-lg rounded-4 overflow-hidden">
+                <div class="card-header bg-light border-0 py-3">
+                    <p class="text-muted m-0 small">يرجى تحديث الحقول المطلوبة واضغط على حفظ التعديلات.</p>
+                </div>
+
+                <form asp-action="Edit" asp-route-id="@Model.Id" method="post" class="card-body p-4 p-md-5">
+                    @Html.AntiForgeryToken()
+
+                    <input type="hidden" asp-for="Id" />
+
+                    <div asp-validation-summary="ModelOnly" class="alert alert-danger rounded-3 small mb-4"></div>
+
+                    <div class="row g-4">
+                        <div class="col-12 col-md-6">
+                            <label asp-for="Name" class="form-label fw-semibold">اسم العميل <span class="text-danger">*</span></label>
+                            <div class="input-group">
+                                <span class="input-group-text bg-white border-end-0 rounded-start-3 text-muted"><i class="bi bi-person"></i></span>
+                                <input asp-for="Name" class="form-control rounded-end-3 border-start-0" placeholder="أدخل اسم العميل بالكامل" required />
+                            </div>
+                            <span asp-validation-for="Name" class="text-danger small mt-1 d-block"></span>
+                        </div>
+
+                        <div class="col-12 col-md-6">
+                            <label asp-for="PhoneNumber" class="form-label fw-semibold">رقم الهاتف <span class="text-danger">*</span></label>
+                            <div class="input-group" dir="ltr">
+                                <input asp-for="PhoneNumber" class="form-control rounded-start-3 border-end-0 text-end" placeholder="01xxxxxxxxx" required />
+                                <span class="input-group-text bg-white border-start-0 rounded-end-3 text-muted"><i class="bi bi-telephone"></i></span>
+                            </div>
+                            <span asp-validation-for="PhoneNumber" class="text-danger small mt-1 d-block"></span>
+                        </div>
+
+                        <div class="col-12 col-md-6">
+                            <label asp-for="Email" class="form-label fw-semibold">البريد الإلكتروني</label>
+                            <div class="input-group" dir="ltr">
+                                <input asp-for="Email" type="email" class="form-control rounded-start-3 border-end-0 text-end" placeholder="name@example.com" />
+                                <span class="input-group-text bg-white border-start-0 rounded-end-3 text-muted"><i class="bi bi-envelope"></i></span>
+                            </div>
+                            <span asp-validation-for="Email" class="text-danger small mt-1 d-block"></span>
+                        </div>
+
+                        @* <div class="col-12 col-md-6">
+                            <label asp-for="OpeningDebt" class="form-label fw-semibold">الرصيد الحالي / المديونية (ج.م)</label>
+                            <div class="input-group">
+                                <span class="input-group-text bg-white border-end-0 rounded-start-3 text-muted"><i class="bi bi-cash-stack"></i></span>
+                                <input asp-for="OpeningDebt" type="number" step="0.01" class="form-control rounded-end-3 border-start-0 fw-bold text-danger" />
+                            </div>
+                            <span asp-validation-for="OpeningDebt" class="text-danger small mt-1 d-block"></span>
+                        </div> *@
+
+                        <div class="col-12">
+                            <label asp-for="Address" class="form-label fw-semibold">العنوان الكامل</label>
+                            <div class="input-group">
+                                <span class="input-group-text bg-white border-end-0 rounded-start-3 text-muted"><i class="bi bi-geo-alt"></i></span>
+                                <input asp-for="Address" class="form-control rounded-end-3 border-start-0" placeholder="المحافظة، المدينة، اسم الشارع" />
+                            </div>
+                            <span asp-validation-for="Address" class="text-danger small mt-1 d-block"></span>
+                        </div>
+
+                        <div class="col-12">
+                            <label asp-for="Notes" class="form-label fw-semibold">ملاحظات إضافية</label>
+                            <textarea asp-for="Notes" class="form-control rounded-3" rows="3" placeholder="أي تفاصيل أو شروط خاصة بالعميل..."></textarea>
+                            <span asp-validation-for="Notes" class="text-danger small mt-1 d-block"></span>
+                        </div>
+                    </div>
+
+                    <hr class="my-4 text-secondary opacity-25">
+                    <div class="d-flex justify-content-end gap-2 flex-column flex-sm-row">
+                        <a asp-action="Index" class="btn btn-light rounded-3 px-4 py-2 order-2 order-sm-1">إلغاء</a>
+                        <button type="submit" class="btn btn-warning text-dark fw-bold rounded-3 px-5 py-2 shadow-sm order-1 order-sm-2">
+                            <i class="bi bi-check-circle me-1"></i> حفظ التعديلات
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/lib/jquery-validation/dist/jquery.validate.min.js"></script>
+    <script src="~/lib/jquery-validation-unobtrusive/jquery.validate.unobtrusive.min.js"></script>
+}
