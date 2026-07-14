@@ -93,7 +93,101 @@ namespace AlMuasasa.Web.Controllers
             return View(dto);
         }
 
-        
 
+        // بيرجع نفس فورم الـ Create، وبيمرر InvoiceId في الـ ViewBag
+        // عشان الـ JS يعرف إنه في وضع تعديل ويجيب البيانات من GetInvoiceData
+        [HttpGet]
+        public async Task<IActionResult> Edit(int id)
+        {
+            var invoice = await _uow.Invoices.GetByIdAsync(id);
+            if (invoice is null) return NotFound();
+
+            if (invoice.Type != InvoiceType.Purchase)
+                return BadRequest("هذه الفاتورة ليست فاتورة مشتريات.");
+
+            if (invoice.Status == InvoiceStatus.Finalized)
+            {
+                TempData["ErrorMessage"] = "لا يمكن تعديل فاتورة نهائية.";
+                return RedirectToAction("Preview", new { id });
+            }
+
+            ViewBag.InvoiceTitle = "تعديل فاتورة مشتريات";
+            ViewBag.InvoiceId = id;
+
+            var model = new InvoiceDto
+            {
+                Type = InvoiceType.Purchase,
+                InvoiceDate = invoice.CreatedAt
+            };
+            return View("Create", model);
+        }
+
+
+        // Endpoint بيرجع كل بيانات الفاتورة عشان الـ JS يملي بيها الفورم
+        [HttpGet]
+        public async Task<IActionResult> GetInvoiceData(int id)
+        {
+            var invoice = await _uow.Invoices.GetByIdAsync(id);
+            if (invoice is null) return NotFound();
+
+            if (invoice.Type != InvoiceType.Purchase)
+                return BadRequest("هذه الفاتورة ليست فاتورة مشتريات.");
+
+            var items = await _uow.InvoiceItems.FindAsync(x => x.InvoiceId == id);
+
+            string supplierName = "";
+            string supplierPhone = "";
+            if (invoice.SupplierId.HasValue)
+            {
+                var supplier = await _uow.Suppliers.GetByIdAsync(invoice.SupplierId.Value);
+                if (supplier != null)
+                {
+                    supplierName = supplier.Name ?? "";
+                    supplierPhone = supplier.PhoneNumber ?? "";
+                }
+            }
+
+            return Json(new
+            {
+                success = true,
+                invoiceId = invoice.Id,
+                supplierName,
+                supplierPhone,
+                paymentType = (int)invoice.PaymentType,
+                status = (int)invoice.Status,
+                paidAmount = invoice.PaidAmount,
+                items = items.Select(i => new
+                {
+                    productId = i.ProductId,
+                    productName = i.Description,
+                    quantity = i.Quantity,
+                    unitPrice = i.UnitPrice,
+                    discountPct = i.DiscountPercentage
+                }).ToList()
+            });
+        }
+
+        [HttpPost]
+        public async Task<IActionResult> Update(int id, [FromBody] CreatePurchaseInvoiceDto command)
+        {
+            if (!ModelState.IsValid) return BadRequest(ModelState);
+
+            try
+            {
+                await _purchaseService.UpdateAsync(id, command);
+                return Json(new
+                {
+                    success = true,
+                    invoiceId = id,
+                    previewUrl = Url.Action("Preview", "PurchaseInvoices", new { id })
+                });
+            }
+            catch (Exception ex)
+            {
+                return Json(new { success = false, message = ex.Message });
+            }
+        }
     }
+
+
 }

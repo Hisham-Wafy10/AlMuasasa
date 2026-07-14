@@ -18,7 +18,6 @@ namespace AlMuasasa.Application.Features.Suppliers
 
         public async Task<IReadOnlyList<SupplierDto>> GetAllAsync(string? nameFilter = null, string? phoneFilter = null, CancellationToken cancellationToken = default)
         {
-            // تم تغييرها لـ IQueryable لكي تتم الفلترة داخل السيرفر (SQL) وليس في الميموري
             var query = _context.Suppliers.AsNoTracking();
 
             if (!string.IsNullOrWhiteSpace(nameFilter))
@@ -50,7 +49,6 @@ namespace AlMuasasa.Application.Features.Suppliers
 
         public async Task<SupplierDto> CreateAsync(string name, string? companyName, string? phoneNumber, string? email, string? address, string? notes, decimal openingBalance = 0, CancellationToken cancellationToken = default)
         {
-            // إنشاء كائن عادي وبسيط بدون دوام الدومين المعقدة وبإسناد مباشر للقيم
             var supplier = new Supplier
             {
                 Name = name,
@@ -59,7 +57,7 @@ namespace AlMuasasa.Application.Features.Suppliers
                 Email = email,
                 Address = address,
                 Notes = notes,
-                CurrentBalance = openingBalance, // إسناد مباشر بدل الـ Reflection
+                CurrentBalance = openingBalance,
                 IsActive = true
             };
 
@@ -75,14 +73,13 @@ namespace AlMuasasa.Application.Features.Suppliers
             if (supplier == null)
                 throw new NotFoundException(nameof(Supplier), id);
 
-            // تحديث مباشر للبيانات (Anemic Domain Model) وهو الأنسب للمشاريع السريعة والمبسطة
             supplier.Name = name;
             supplier.CompanyName = companyName;
             supplier.PhoneNumber = phoneNumber;
             supplier.Email = email;
             supplier.Address = address;
             supplier.Notes = notes;
-            supplier.CurrentBalance = currentBalance; // الغاء الـ Reflection تماماً
+            supplier.CurrentBalance = currentBalance;
             supplier.IsActive = isActive;
 
             _context.Suppliers.Update(supplier);
@@ -113,7 +110,7 @@ namespace AlMuasasa.Application.Features.Suppliers
             }
             else
             {
-                supplier.IsActive = false; // تحديث مباشر بدلاً من ميثود الـ Deactivate() الخاصة بالـ DDD
+                supplier.IsActive = false;
                 _context.Suppliers.Update(supplier);
             }
 
@@ -132,9 +129,9 @@ namespace AlMuasasa.Application.Features.Suppliers
             var start = startDate ?? DateTime.MinValue;
             var end = endDate ?? DateTime.UtcNow;
 
-            // 1. حساب الرصيد الافتتاحي التاريخي
+            // 1. حساب الرصيد الافتتاحي التاريخي (تعديل الأمان: جلب الفواتير النهائية فقط واستبعاد المسودات والملغية)
             var invBefore = await _context.Invoices
-                .Where(i => i.SupplierId == supplierId && i.InvoiceDate < start && i.Status != InvoiceStatus.Cancelled)
+                .Where(i => i.SupplierId == supplierId && i.InvoiceDate < start && i.Status == InvoiceStatus.Finalized)
                 .SumAsync(i => i.TotalAmount, cancellationToken);
 
             var payBefore = await _context.Payments
@@ -143,9 +140,12 @@ namespace AlMuasasa.Application.Features.Suppliers
 
             var openingBalance = invBefore - payBefore;
 
-            // 2. جلب الفواتير والمدفوعات داخل الفترة المحددة
+            // 2. حركات الفترة الفواتير النهائية
             var invoices = await _context.Invoices
-                .Where(i => i.SupplierId == supplierId && i.InvoiceDate >= start && i.InvoiceDate <= end && i.Status != InvoiceStatus.Cancelled)
+                .Where(i => i.SupplierId == supplierId
+                         && i.InvoiceDate >= start
+                         && i.InvoiceDate <= end
+                         && i.Status == InvoiceStatus.Finalized)
                 .OrderBy(i => i.InvoiceDate)
                 .ToListAsync(cancellationToken);
 
@@ -167,9 +167,9 @@ namespace AlMuasasa.Application.Features.Suppliers
                         Date = i.InvoiceDate,
                         Type = "Invoice",
                         Reference = i.Id,
-                        Description = $"فاتورة مشتريات نقدية رقم {i.Id}", 
+                        Description = $"فاتورة مشتريات نقدية رقم {i.Id}",
                         TotalAmount = i.TotalAmount,
-                        PaidAmount = i.TotalAmount, // في الكاش المدفوع هو الإجمالي بالكامل
+                        PaidAmount = i.TotalAmount,
                         RemainingAmount = 0,
                         Debit = i.TotalAmount,
                         Credit = i.TotalAmount,
@@ -265,7 +265,7 @@ namespace AlMuasasa.Application.Features.Suppliers
             return new SupplierAccountStatementDto
             {
                 SupplierId = supplier.Id,
-                SupplierName = supplier.Name,
+                SupplierName = supplier.Name ?? "--",
                 PhoneNumber = supplier.PhoneNumber,
                 StartDate = startDate,
                 EndDate = endDate,

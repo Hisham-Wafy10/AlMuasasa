@@ -248,6 +248,20 @@
                                         };
                                     }
 
+                                    @* زر التعديل الذكي *@
+                                    @if (invoice.InvoiceType == InvoiceType.Sales || invoice.InvoiceType == InvoiceType.Purchase)
+                                    {
+                                        <li>
+                                            <a class="dropdown-item @(isDraft ? "" : "disabled text-muted")"
+                                               asp-action="Edit"
+                                               asp-controller="@controllerName"
+                                               asp-route-id="@invoice.Id">
+                                                <i class="bi bi-pencil-square me-2 text-warning"></i> تعديل الفاتورة
+                                            </a>
+                                        </li>
+                                        <li><hr class="dropdown-divider"></li>
+                                    }
+
                                     <li>
                                         @{
                                             var amountStr = invoice.TotalAmount.ToString("F2", System.Globalization.CultureInfo.InvariantCulture);
@@ -325,7 +339,7 @@
             }
         }
 
-        // ✅ دالة التحويل لنهائية مع إضافة توكن الحماية
+        // دالة التحويل لنهائية مع إضافة توكن الحماية
         async function finalizeInvoice(invoiceId, invoiceType, totalAmountStr, paymentType) {
             const totalAmount = parseFloat(totalAmountStr);
             let paidAmount = totalAmount; // افتراضي كاش

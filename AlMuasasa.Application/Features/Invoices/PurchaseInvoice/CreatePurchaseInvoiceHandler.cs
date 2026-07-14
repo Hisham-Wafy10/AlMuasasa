@@ -9,6 +9,8 @@ namespace AlMuasasa.Application.Features.Invoices.PurchaseInvoice
     public interface IPurchaseInvoiceService
     {
         Task<int> CreateAsync(CreatePurchaseInvoiceDto request, CancellationToken cancellationToken = default);
+        Task UpdateAsync(int invoiceId, CreatePurchaseInvoiceDto request, CancellationToken cancellationToken = default);
+
     }
 
     public class PurchaseInvoiceService : IPurchaseInvoiceService
@@ -92,6 +94,96 @@ namespace AlMuasasa.Application.Features.Invoices.PurchaseInvoice
                 throw;
             }
         }
+
+
+
+        public async Task UpdateAsync(int invoiceId, CreatePurchaseInvoiceDto request, CancellationToken cancellationToken = default)
+        {
+            await _uow.BeginTransactionAsync(cancellationToken);
+
+            try
+            {
+                var invoice = await _uow.Invoices.GetByIdAsync(invoiceId, cancellationToken);
+                if (invoice is null)
+                    throw new InvalidOperationException("الفاتورة غير موجودة.");
+
+                if (invoice.Type != InvoiceType.Purchase)
+                    throw new InvalidOperationException("هذه العملية مخصصة لفواتير المشتريات فقط.");
+
+                if (invoice.Status == InvoiceStatus.Finalized)
+                    throw new InvalidOperationException("لا يمكن تعديل فاتورة نهائية.");
+
+                // تحميل الـ Items يدويًا بما إن مفيش Lazy Loading أو Include متاح في الـ Repository العام
+                var existingItems = await _uow.InvoiceItems.FindAsync(i => i.InvoiceId == invoiceId, cancellationToken);
+
+                var supplierId = await GetOrCreateSupplierAsync(request, cancellationToken);
+
+                invoice.SupplierId = supplierId;
+                invoice.PaymentType = (PaymentType)request.PaymentType;
+                invoice.UpdatedAt = DateTime.UtcNow;
+
+                // مسح العناصر القديمة كلها وإعادة بنائها من جديد
+                _uow.InvoiceItems.DeleteRange(existingItems);
+
+                var newItems = new List<InvoiceItem>();
+                decimal calculatedTotal = 0;
+                foreach (var cmd in request.Items)
+                {
+                    var lineTotal = cmd.Quantity * cmd.UnitPrice * (1 - (cmd.DiscountPct / 100));
+                    calculatedTotal += lineTotal;
+
+                    newItems.Add(new InvoiceItem
+                    {
+                        InvoiceId = invoice.Id,
+                        ProductId = cmd.ProductId,
+                        Description = cmd.ProductName,
+                        Quantity = cmd.Quantity,
+                        UnitPrice = cmd.UnitPrice,
+                        DiscountPercentage = cmd.DiscountPct,
+                        IsActive = true,
+                        CreatedAt = DateTime.UtcNow,
+                        UpdatedAt = DateTime.UtcNow
+                    });
+                }
+
+                _uow.InvoiceItems.AddRange(newItems);
+                invoice.Items = newItems; // عشان AddStockAsync يقدر يلف عليها زي ما هي
+
+                invoice.TotalAmount = calculatedTotal;
+
+                if (request.Status == InvoiceStatus.Finalized)
+                {
+                    invoice.PaidAmount = request.PaidAmount;
+                    invoice.RemainingAmount = invoice.TotalAmount - invoice.PaidAmount;
+                    invoice.Status = InvoiceStatus.Finalized;
+                    invoice.IsPendingPayment = invoice.PaymentType == PaymentType.Credit && invoice.RemainingAmount > 0;
+                }
+                else
+                {
+                    invoice.Status = InvoiceStatus.Draft;
+                    invoice.PaidAmount = 0;
+                    invoice.RemainingAmount = 0;
+                    invoice.IsPendingPayment = false;
+                }
+
+                _uow.Invoices.Update(invoice);
+
+                if (request.Status == InvoiceStatus.Finalized)
+                {
+                    await AddStockAsync(invoice, cancellationToken);
+                    await ProcessPaymentAndDebtAsync(invoice, supplierId, request, cancellationToken);
+                }
+
+                await _uow.SaveChangesAsync(cancellationToken);
+                await _uow.CommitTransactionAsync(cancellationToken);
+            }
+            catch
+            {
+                await _uow.RollbackTransactionAsync(cancellationToken);
+                throw;
+            }
+        }
+
 
         private async Task<int?> GetOrCreateSupplierAsync(CreatePurchaseInvoiceDto request, CancellationToken cancellationToken)
         {

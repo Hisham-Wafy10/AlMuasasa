@@ -24,15 +24,39 @@
             background-color: #fef08a;
         }
     }
+
+    /* Resizable columns handles */
+    .resize-handle {
+        width: 10px;
+        flex: 0 0 10px; /* <-- أضف السطر ده */
+        cursor: col-resize;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        position: relative;
+        z-index: 10;
+        opacity: 0;
+        transition: opacity 0.2s;
+    }
+
+        .resize-handle:hover,
+        .resize-handle.resizing {
+            opacity: 1;
+        }
+
+        .resize-handle i {
+            font-size: 0.8rem;
+            color: #0d6efd;
+        }
 </style>
 
 @Html.AntiForgeryToken()
 
 <div class="container-fluid p-2" style="height: calc(100vh - 70px); overflow: hidden;">
-    <div class="row g-2 h-100 m-0" style="flex-wrap: nowrap;">
+    <div id="invoiceColumnsRow" class="row g-2 h-100 m-0" style="flex-wrap: nowrap;">
 
         @* ===== عمود التصنيفات ===== *@
-        <div class="col d-flex flex-column" style="flex: 0 0 17%; max-width: 17%;">
+        <div id="col-categories" class="col d-flex flex-column" style="flex: 0 0 17%; max-width: 17%;">
             <div class="card h-100 border-2 border-primary shadow-sm d-flex flex-column">
                 <div class="card-header bg-primary text-white text-center fw-bold py-2">
                     <i class="bi bi-grid-fill me-1"></i> التصنيفات
@@ -43,8 +67,10 @@
             </div>
         </div>
 
+        <div id="resize-handle-1" class="resize-handle"><i class="bi bi-arrow-left-right"></i></div>
+
         @* ===== عمود المنتجات ===== *@
-        <div class="col d-flex flex-column" style="flex: 0 0 31%; max-width: 31%;">
+        <div id="col-products" class="col d-flex flex-column" style="flex: 0 0 31%; max-width: 31%;">
             <div class="card h-100 border-2 border-primary shadow-sm d-flex flex-column">
                 <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center py-2">
                     <span class="fw-bold"><i class="bi bi-box-seam-fill me-1"></i> المنتجات</span>
@@ -62,8 +88,10 @@
             </div>
         </div>
 
+        <div id="resize-handle-2" class="resize-handle"><i class="bi bi-arrow-left-right"></i></div>
+
         @* ===== عمود الفاتورة ===== *@
-        <div class="col d-flex flex-column" style="flex: 1; min-width: 0;">
+        <div id="col-invoice" class="col d-flex flex-column" style="flex: 1; min-width: 0;">
             <div class="card h-100 border-2 border-success shadow-sm d-flex flex-column">
 
                 <div class="card-header bg-success text-white p-0 text-center py-1 d-flex justify-content-between align-items-center px-3">
@@ -77,6 +105,7 @@
                     </span>
                 </div>
 
+
                 <div class="card mb-3 border-0 shadow-sm">
                     <div class="card-body bg-light">
                         <div class="row g-3">
@@ -84,10 +113,9 @@
                                 <label class="form-label small fw-bold">اسم العميل</label>
                                 <div class="input-group input-group-sm">
                                     <span class="input-group-text bg-white"><i class="bi bi-person"></i></span>
-                                    <input type="text" id="clientName" class="form-control" >
+                                    <input type="text" id="clientName" class="form-control">
                                 </div>
                             </div>
-
                             <div class="col-md-3">
                                 <label class="form-label small fw-bold">رقم التليفون</label>
                                 <div class="input-group input-group-sm">
@@ -95,7 +123,6 @@
                                     <input type="text" id="clientPhone" class="form-control">
                                 </div>
                             </div>
-
                             <div class="col-md-3">
                                 <label class="form-label small fw-bold">نوع السداد</label>
                                 <select id="paymentType" class="form-select form-select-sm">
@@ -103,7 +130,6 @@
                                     <option value="2">آجل (Credit)</option>
                                 </select>
                             </div>
-
                             <div class="col-md-2 text-end">
                                 <label class="form-label small fw-bold d-block">التاريخ</label>
                                 <span id="invoiceDateTime" class="badge bg-white text-dark border p-2 w-100">--:--</span>
@@ -138,4 +164,4 @@
             </div>
         </div>
     </div>
-</div>
+</div> 

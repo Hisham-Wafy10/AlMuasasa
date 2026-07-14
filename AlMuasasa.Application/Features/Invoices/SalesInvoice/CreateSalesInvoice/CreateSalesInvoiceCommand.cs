@@ -8,6 +8,7 @@ namespace AlMuasasa.Application.Features.Invoices.SalesInvoice.CreateSalesInvoic
     public interface ISalesInvoiceService
     {
         Task<int> CreateAsync(CreateSalesInvoiceDto request, CancellationToken cancellationToken = default);
+        Task UpdateAsync(int invoiceId, CreateSalesInvoiceDto request, CancellationToken cancellationToken = default);
     }
     public class CreateSalesInvoiceDto
     {

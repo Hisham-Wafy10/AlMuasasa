@@ -105,3 +105,261 @@
         </div>
     </div>
 </div>
+
+
+<div id="invoiceMeta" data-invoice-id="@invoiceId" data-invoice-type="@invoiceType" style="display:none;"></div>
+
+<script>
+    (function () {
+        const metaEl = document.getElementById('invoiceMeta');
+        const invoiceId = metaEl.dataset.invoiceId || null; // null يعني وضع إنشاء، غير كدا وضع تعديل
+        const invoiceType = metaEl.dataset.invoiceType; // "Sales" أو "Purchase"
+        const isEditMode = invoiceId && invoiceId !== "0" && invoiceId !== "";
+
+        // ✅ افتراض: أسماء الـ Endpoints دي - لو مختلفة عندك بلغني
+        const ENDPOINTS = {
+            getCategories: '/Products/GetCategories',
+            getAllProducts: '/Products/GetAllProducts',
+            getProductsByCategory: (catId) => `/Products/GetProductsByCategory?categoryId=${catId}`,
+            getInvoiceData: invoiceType === 'Purchase'
+                ? (id) => `/PurchaseInvoices/GetInvoiceData?id=${id}`
+                : (id) => `/SalesInvoices/GetInvoiceData?id=${id}`,
+            create: invoiceType === 'Purchase' ? '/PurchaseInvoices/Create' : '/SalesInvoices/Create',
+            update: invoiceType === 'Purchase'
+                ? (id) => `/PurchaseInvoices/Update/${id}`
+                : (id) => `/SalesInvoices/Update/${id}`
+        };
+
+        let invoiceItems = []; // { productId, productName, unitPrice, quantity, discountPct }
+        let allProducts = [];
+
+        // -------------------- تحميل التصنيفات --------------------
+        async function loadCategories() {
+            try {
+                const res = await fetch(ENDPOINTS.getCategories);
+                const categories = await res.json();
+                const tree = document.getElementById('categoryTree');
+                tree.innerHTML = '';
+
+                const allBtn = document.createElement('button');
+                allBtn.className = 'btn btn-sm btn-outline-primary w-100 mb-2 text-start';
+                allBtn.textContent = 'كل المنتجات';
+                allBtn.onclick = () => loadProducts(null);
+                tree.appendChild(allBtn);
+
+                categories.forEach(cat => {
+                    const btn = document.createElement('button');
+                    btn.className = 'btn btn-sm btn-outline-secondary w-100 mb-1 text-start';
+                    btn.textContent = cat.name;
+                    btn.onclick = () => loadProducts(cat.id);
+                    tree.appendChild(btn);
+                });
+            } catch (err) {
+                console.error('فشل تحميل التصنيفات', err);
+            }
+        }
+
+        // -------------------- تحميل المنتجات --------------------
+        async function loadProducts(categoryId) {
+            try {
+                const url = categoryId ? ENDPOINTS.getProductsByCategory(categoryId) : ENDPOINTS.getAllProducts;
+                const res = await fetch(url);
+                const products = await res.json();
+                allProducts = products;
+                renderProducts(products);
+            } catch (err) {
+                console.error('فشل تحميل المنتجات', err);
+            }
+        }
+
+        function renderProducts(products) {
+            const grid = document.getElementById('productsGrid');
+            grid.innerHTML = '';
+            document.getElementById('productCount').textContent = products.length;
+
+            products.forEach(p => {
+                const col = document.createElement('div');
+                col.className = 'col';
+                col.innerHTML = `
+                    <div class="prod-card" data-id="${p.id}" data-name="${p.name}" data-price="${p.price}">
+                        <div class="fw-bold small">${p.name}</div>
+                        <div class="text-primary small">${p.price} ج.م</div>
+                    </div>`;
+                col.querySelector('.prod-card').addEventListener('click', () => addItemToInvoice(p));
+                grid.appendChild(col);
+            });
+        }
+
+        // فلترة المنتجات بالبحث (محلي على الـ allProducts المحمّلة)
+        document.getElementById('productSearch').addEventListener('input', (e) => {
+            const term = e.target.value.trim().toLowerCase();
+            const filtered = allProducts.filter(p => p.name.toLowerCase().includes(term));
+            renderProducts(filtered);
+        });
+
+        // -------------------- إدارة بنود الفاتورة --------------------
+        function addItemToInvoice(product) {
+            const existing = invoiceItems.find(i => i.productId === product.id);
+            if (existing) {
+                existing.quantity += 1;
+            } else {
+                invoiceItems.push({
+                    productId: product.id,
+                    productName: product.name,
+                    unitPrice: product.price,
+                    quantity: 1,
+                    discountPct: 0
+                });
+            }
+            renderInvoiceTable();
+        }
+
+        function removeItem(productId) {
+            invoiceItems = invoiceItems.filter(i => i.productId !== productId);
+            renderInvoiceTable();
+        }
+
+        function calcLineTotal(item) {
+            return item.quantity * item.unitPrice * (1 - (item.discountPct / 100));
+        }
+
+        function renderInvoiceTable() {
+            const body = document.getElementById('invoiceBody');
+            body.innerHTML = '';
+
+            invoiceItems.forEach(item => {
+                const lineTotal = calcLineTotal(item);
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td>${item.productName}</td>
+                    <td>
+                        <input type="number" min="0.01" step="0.01" class="form-control form-control-sm qty-input"
+                               value="${item.quantity}" style="width:70px;display:inline-block;">
+                    </td>
+                    <td>
+                        <input type="number" min="0" max="100" step="0.01" class="form-control form-control-sm discount-input"
+                               value="${item.discountPct}" style="width:70px;display:inline-block;">
+                    </td>
+                    <td class="fw-bold">${lineTotal.toFixed(2)}</td>
+                    <td class="text-center"><i class="bi bi-trash delete-btn"></i></td>
+                `;
+
+                row.querySelector('.qty-input').addEventListener('input', (e) => {
+                    item.quantity = parseFloat(e.target.value) || 0;
+                    renderInvoiceTable();
+                });
+                row.querySelector('.discount-input').addEventListener('input', (e) => {
+                    item.discountPct = parseFloat(e.target.value) || 0;
+                    renderInvoiceTable();
+                });
+                row.querySelector('.delete-btn').addEventListener('click', () => removeItem(item.productId));
+
+                body.appendChild(row);
+            });
+
+            document.getElementById('invoiceItemsCounter').textContent = invoiceItems.length;
+            const grandTotal = invoiceItems.reduce((sum, i) => sum + calcLineTotal(i), 0);
+            document.getElementById('grandTotal').textContent = grandTotal.toFixed(2);
+
+            document.getElementById('btnSaveInvoice').disabled = invoiceItems.length === 0;
+        }
+
+        // -------------------- تحميل بيانات الفاتورة (وضع التعديل فقط) --------------------
+        async function loadInvoiceData() {
+            try {
+                const res = await fetch(ENDPOINTS.getInvoiceData(invoiceId));
+                const data = await res.json();
+
+                if (!data.success) {
+                    alert(data.message || 'فشل تحميل بيانات الفاتورة');
+                    return;
+                }
+
+                // تمييز بين المبيعات والمشتريات في أسماء الحقول الراجعة من السيرفر
+                document.getElementById('clientName').value = invoiceType === 'Purchase'
+                    ? (data.supplierName || '')
+                    : (data.customerName || '');
+                document.getElementById('clientPhone').value = invoiceType === 'Purchase'
+                    ? (data.supplierPhone || '')
+                    : (data.customerPhone || '');
+
+                const paymentSelect = document.getElementById('paymentType');
+                if (paymentSelect) paymentSelect.value = data.paymentType;
+
+                invoiceItems = data.items.map(i => ({
+                    productId: i.productId,
+                    productName: i.productName,
+                    unitPrice: i.unitPrice,
+                    quantity: i.quantity,
+                    discountPct: i.discountPct
+                }));
+
+                renderInvoiceTable();
+            } catch (err) {
+                console.error('فشل تحميل بيانات الفاتورة', err);
+                alert('حدث خطأ أثناء تحميل بيانات الفاتورة');
+            }
+        }
+
+        // -------------------- الحفظ (إنشاء أو تحديث) --------------------
+        document.getElementById('btnSaveInvoice').addEventListener('click', async () => {
+            if (invoiceItems.length === 0) return;
+
+            const payload = {
+                [invoiceType === 'Purchase' ? 'SupplierName' : 'CustomerName']: document.getElementById('clientName').value,
+                [invoiceType === 'Purchase' ? 'SupplierPhone' : 'CustomerPhone']: document.getElementById('clientPhone').value,
+                PaymentType: invoiceType === 'Purchase' ? 1 : parseInt(document.getElementById('paymentType').value),
+                Status: 2, // ⚠️ افتراض: 2 = Finalized (مفيش زر منفصل لحفظ كـ Draft في الفورم ده)
+                PaidAmount: invoiceItems.reduce((sum, i) => sum + calcLineTotal(i), 0), // ⚠️ افتراض: سداد كامل تلقائي
+                Items: invoiceItems.map(i => ({
+                    ProductId: i.productId,
+                    ProductName: i.productName,
+                    Quantity: i.quantity,
+                    UnitPrice: i.unitPrice,
+                    DiscountPct: i.discountPct
+                }))
+            };
+
+            const token = document.querySelector('input[name="__RequestVerificationToken"]').value;
+            const url = isEditMode ? ENDPOINTS.update(invoiceId) : ENDPOINTS.create;
+
+            try {
+                const res = await fetch(url, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'RequestVerificationToken': token
+                    },
+                    body: JSON.stringify(payload)
+                });
+                const result = await res.json();
+
+                if (result.success) {
+                    window.location.href = result.previewUrl;
+                } else {
+                    alert(result.message || 'حدث خطأ أثناء حفظ الفاتورة');
+                }
+            } catch (err) {
+                console.error('فشل حفظ الفاتورة', err);
+                alert('حدث خطأ في الاتصال بالسيرفر');
+            }
+        });
+
+        // -------------------- تحديث الساعة/التاريخ --------------------
+        function updateDateTime() {
+            const now = new Date();
+            document.getElementById('invoiceDateTime').textContent = now.toLocaleString('ar-EG');
+        }
+        setInterval(updateDateTime, 1000);
+        updateDateTime();
+
+        // -------------------- التشغيل الأولي --------------------
+        (async function init() {
+            await loadCategories();
+            await loadProducts(null);
+            if (isEditMode) {
+                await loadInvoiceData();
+            }
+        })();
+    })();
+</script>

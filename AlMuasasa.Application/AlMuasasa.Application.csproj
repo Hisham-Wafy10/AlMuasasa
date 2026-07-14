@@ -17,4 +17,8 @@
     <ProjectReference Include="..\AlMuasasa.Domain\AlMuasasa.Domain.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Folder Include="Features\Invoices\SalesInvoice\UpdateSalesInvoice\" />
+  </ItemGroup>
+
 </Project>

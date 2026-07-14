@@ -140,9 +140,11 @@ namespace AlMuasasa.Application.Features.Customers
             var start = startDate ?? DateTime.MinValue;
             var end = endDate ?? DateTime.MaxValue;
 
-            // استدعاء الفواتير والمدفوعات
+            // استدعاء الفواتير والمدفوعات (بعد التعديل لمنع الفواتير المسودة)
             var customerInvoices = await _uow.Invoices.FindAsync(
-                i => i.CustomerId == customerId && i.Status != InvoiceStatus.Cancelled && i.IsActive,
+                i => i.CustomerId == customerId
+                     && i.IsActive
+                     && i.Status == InvoiceStatus.Finalized, 
                 cancellationToken);
 
             var customerPayments = await _uow.Payments.FindAsync(
@@ -171,9 +173,9 @@ namespace AlMuasasa.Application.Features.Customers
                         Type = "Invoice",
                         Reference = inv.Id,
                         Description = $"فاتورة مبيعات نقدية رقم {inv.Id}",
-                        TotalAmount = inv.TotalAmount,     // 👈 إضافة الحقول الناقصة
-                        PaidAmount = inv.TotalAmount,      // 👈
-                        RemainingAmount = 0,               // 👈
+                        TotalAmount = inv.TotalAmount,     
+                        PaidAmount = inv.TotalAmount,      
+                        RemainingAmount = 0,               
                         Debit = inv.TotalAmount,
                         Credit = inv.TotalAmount,
                         Notes = inv.Notes

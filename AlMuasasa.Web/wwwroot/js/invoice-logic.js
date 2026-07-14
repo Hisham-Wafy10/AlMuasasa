@@ -1,6 +1,14 @@
 ﻿let invoiceItems = [];
 let lastAddedIndex = -1;
 
+// === نظام التحكم في الفوكس بعد إعادة الرسم ===
+let pendingFocus = null;   // { index, col: 'qty' | 'discount' }
+let mouseNavigating = false; // true لو المستخدم بينتقل بالماوس (mousedown) بين الخلايا
+
+// === متغيرات وضع التعديل (تأتي من الـ Razor) ===
+const invoiceId = parseInt('@(Model?.Id ?? 0)');
+const invoiceType = '@(ViewBag.InvoiceType as string ?? "Sales")';
+
 // 1. التحديثات الدورية
 function updateDateTime() {
     const now = new Date();
@@ -23,7 +31,7 @@ function updateItemsCounter() {
     }
 }
 
-// 2. التهيئة
+// 2. التهيئة عند تحميل الصفحة
 document.addEventListener('DOMContentLoaded', () => {
     updateDateTime();
     setInterval(updateDateTime, 1000);
@@ -31,6 +39,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (typeof $.fn.jstree !== "undefined") {
         initTree();
+    }
+
+    initResizableColumns();
+
+    // جلب بيانات الفاتورة القديمة لو احنا في وضع التعديل
+    if (invoiceId > 0) {
+        loadInvoiceDataForEdit(invoiceId);
     }
 
     $('#productSearch').on('keyup', function () {
@@ -46,7 +61,129 @@ document.addEventListener('DOMContentLoaded', () => {
         const remaining = Math.max(0, total - paid);
         $('#swal-remaining').text('المتبقي: ' + remaining.toFixed(2) + ' ج.م');
     });
+
+    $(document).on('mousedown', '.qty-input, .discount-input', function () {
+        const index = parseInt($(this).data('index'));
+        const col = $(this).data('col');
+        pendingFocus = { index, col };
+        mouseNavigating = true;
+    });
 });
+
+// 🚀 دالة جلب بيانات الفاتورة وعناصرها للتعديل
+async function loadInvoiceDataForEdit(id) {
+    // تحديد الـ Endpoint بناءً على نوع الفاتورة (مبيعات أو مشتريات)
+    const controllerName = invoiceType === 'Purchase' ? 'PurchaseInvoices' : 'SalesInvoices';
+    const url = `/${controllerName}/GetInvoiceDetails?id=${id}`;
+
+    try {
+        const response = await fetch(url);
+        if (!response.ok) throw new Error('فشل جلب البيانات');
+
+        const data = await response.json();
+
+        if (data) {
+            // 1. ملء حقول المورد أو العميل
+            $('#clientName').val(invoiceType === 'Purchase' ? data.supplierName : data.customerName);
+            $('#clientPhone').val(invoiceType === 'Purchase' ? data.supplierPhone : data.customerPhone);
+
+            // 2. ملء نوع السداد
+            $('#paymentType').val(data.paymentType);
+
+            // 3. خريطة العناصر وتحويلها للشكل الي بيفهمه الـ Table بتاعنا
+            invoiceItems = data.items.map(item => ({
+                id: item.productId,
+                name: item.productName,
+                price: item.unitPrice,
+                discountPct: item.discountPct,
+                quantity: item.quantity
+            }));
+
+            // 4. إعادة رسم الجدول وتحديث العداد
+            renderInvoice();
+            updateItemsCounter();
+        }
+    } catch (err) {
+        console.error(err);
+        Swal.fire('خطأ', 'فشل في تحميل بيانات الفاتورة الأصلية للتعديل', 'error');
+    }
+}
+
+// === تغيير عرض الأعمدة بالسحب (Resizable Columns) ===
+function initResizableColumns() {
+    const container = document.getElementById('invoiceColumnsRow');
+    const colCategories = document.getElementById('col-categories');
+    const colProducts = document.getElementById('col-products');
+    const colInvoice = document.getElementById('col-invoice');
+    const handle1 = document.getElementById('resize-handle-1');
+    const handle2 = document.getElementById('resize-handle-2');
+
+    if (!container || !colCategories || !colProducts || !colInvoice) return;
+
+    const MIN_PCT = 10;
+    const MAX_PCT = 45;
+    const MIN_INVOICE_PCT = 30;
+
+    function setupHandle(handle, leftCol, rightCol, adjustRight) {
+        if (!handle) return;
+
+        handle.addEventListener('mousedown', function (e) {
+            e.preventDefault();
+
+            const containerWidth = container.getBoundingClientRect().width;
+            const startX = e.clientX;
+            const startLeftWidth = leftCol.getBoundingClientRect().width;
+            const startRightWidth = rightCol.getBoundingClientRect().width;
+            const categoriesWidthPct = adjustRight
+                ? (colCategories.getBoundingClientRect().width / containerWidth) * 100
+                : null;
+
+            handle.classList.add('resizing');
+            document.body.style.userSelect = 'none';
+            document.body.style.cursor = 'col-resize';
+
+            function onMouseMove(ev) {
+                const dx = ev.clientX - startX;
+                let newLeftWidthPx = startLeftWidth + dx;
+                let newLeftPct = (newLeftWidthPx / containerWidth) * 100;
+
+                if (newLeftPct < MIN_PCT || newLeftPct > MAX_PCT) return;
+
+                if (adjustRight) {
+                    const remainingForInvoice = 100 - categoriesWidthPct - newLeftPct;
+                    if (remainingForInvoice < MIN_INVOICE_PCT) return;
+
+                    leftCol.style.flexBasis = newLeftPct + '%';
+                    leftCol.style.maxWidth = newLeftPct + '%';
+                } else {
+                    let newRightWidthPx = startRightWidth - dx;
+                    let newRightPct = (newRightWidthPx / containerWidth) * 100;
+
+                    if (newRightPct < MIN_PCT || newRightPct > MAX_PCT) return;
+
+                    leftCol.style.flexBasis = newLeftPct + '%';
+                    leftCol.style.maxWidth = newLeftPct + '%';
+                    rightCol.style.flexBasis = newRightPct + '%';
+                    rightCol.style.maxWidth = newRightPct + '%';
+                }
+            }
+
+            function onMouseUp() {
+                handle.classList.remove('resizing');
+                document.body.style.userSelect = '';
+                document.body.style.cursor = '';
+                document.removeEventListener('mousemove', onMouseMove);
+                document.removeEventListener('mouseup', onMouseUp);
+            }
+
+            document.addEventListener('mousemove', onMouseMove);
+            document.addEventListener('mouseup', onMouseUp);
+        });
+    }
+
+    setupHandle(handle1, colCategories, colProducts, false);
+    setupHandle(handle2, colProducts, colInvoice, true);
+}
 
 // 3. الشجرة والمنتجات
 function initTree() {
@@ -59,10 +196,7 @@ function initTree() {
                 },
                 dataType: 'json'
             },
-            themes: {
-                dots: false,
-                icons: true
-            }
+            themes: { dots: false, icons: true }
         }
     });
 
@@ -128,32 +262,55 @@ function addToInvoice(product) {
         lastAddedIndex = invoiceItems.length - 1;
     }
 
+    pendingFocus = { index: lastAddedIndex, col: 'qty' };
     renderInvoice();
     updateItemsCounter();
 }
 
 function updateQty(index, val) {
     invoiceItems[index].quantity = Math.max(0.01, parseFloat(val) || 1);
+    if (!mouseNavigating) {
+        pendingFocus = { index, col: 'qty' };
+    }
     renderInvoice();
-    setTimeout(() => {
-        $(`#qty-input-${index}`).focus().select();
-    }, 50);
 }
 
+// تعديل نسبة الخصم
 function updateDiscount(index, val) {
     let pct = Math.min(100, Math.max(0, parseFloat(val) || 0));
     invoiceItems[index].discountPct = pct;
+    if (!mouseNavigating) {
+        pendingFocus = { index, col: 'discount' };
+    }
     renderInvoice();
 }
 
-// 🚀 دالة الحذف المباشرة
 function removeItem(index) {
     invoiceItems.splice(index, 1);
     if (lastAddedIndex >= invoiceItems.length) {
         lastAddedIndex = invoiceItems.length - 1;
     }
+    pendingFocus = null;
     renderInvoice();
     updateItemsCounter();
+}
+
+function handleCellKeydown(event, index, col) {
+    if (event.key === 'ArrowDown') {
+        event.preventDefault();
+        focusCell(index + 1, col);
+    } else if (event.key === 'ArrowUp') {
+        event.preventDefault();
+        focusCell(index - 1, col);
+    }
+}
+
+function focusCell(index, col) {
+    if (index < 0 || index >= invoiceItems.length) return;
+    const $el = $(`#${col}-input-${index}`);
+    if ($el.length) {
+        $el.trigger('focus').select();
+    }
 }
 
 // 5. رسم الجدول
@@ -163,35 +320,33 @@ function renderInvoice() {
     let total = 0;
 
     invoiceItems.forEach((item, index) => {
-        // === التعديل هنا: حساب السعر بعد الخصم أولاً ===
         const priceAfterDiscount = item.price * (1 - (item.discountPct / 100));
-        // حساب الإجمالي للسطر بناءً على السعر الجديد
         const subtotal = priceAfterDiscount * item.quantity;
-
         total += subtotal;
 
         $body.append(`
             <tr class="item-row align-middle">
                 <td class="small fw-bold">${item.name}</td>
-                
                 <td>
                     <input type="number" id="qty-input-${index}"
                            class="form-control form-control-sm text-center qty-input mx-auto" 
                            style="width:60px" value="${item.quantity}" step="0.01" min="0.01"
-                           onchange="updateQty(${index}, this.value)">
+                           data-index="${index}" data-col="qty"
+                           onchange="updateQty(${index}, this.value)"
+                           onkeydown="handleCellKeydown(event, ${index}, 'qty')">
                 </td>
-                
                 <td>
-                    <input type="number" class="form-control form-control-sm text-center border-warning mx-auto" 
-                           style="width:55px" value="${item.discountPct}" onchange="updateDiscount(${index}, this.value)">
+                    <input type="number" id="discount-input-${index}"
+                           class="form-control form-control-sm text-center border-warning mx-auto discount-input" 
+                           style="width:55px" value="${item.discountPct}"
+                           data-index="${index}" data-col="discount"
+                           onchange="updateDiscount(${index}, this.value)"
+                           onkeydown="handleCellKeydown(event, ${index}, 'discount')">
                 </td>
-                
                 <td class="small fw-bold text-success text-center" title="السعر الأصلي: ${item.price}">
                     ${priceAfterDiscount.toFixed(2)}
                 </td>
-
                 <td class="small fw-bold text-primary text-center">${subtotal.toFixed(2)}</td>
-                
                 <td class="text-center" style="width:50px">
                     <button type="button" class="btn btn-sm btn-danger" onclick="removeItem(${index})" title="حذف">
                         <i class="bi bi-x-lg"></i>
@@ -204,23 +359,25 @@ function renderInvoice() {
     $('#grandTotal').text(total.toFixed(2));
     $('#btnSaveInvoice').prop('disabled', invoiceItems.length === 0);
 
-    if (lastAddedIndex >= 0 && lastAddedIndex < invoiceItems.length) {
+    if (pendingFocus && pendingFocus.index >= 0 && pendingFocus.index < invoiceItems.length) {
+        const { index, col } = pendingFocus;
         setTimeout(() => {
-            const $qtyInput = $(`#qty-input-${lastAddedIndex}`);
-            if ($qtyInput.length) {
-                $qtyInput.focus().select();
+            const $target = $(`#${col}-input-${index}`);
+            if ($target.length) {
+                $target.trigger('focus').select();
             }
-        }, 100);
+        }, 50);
     }
+    mouseNavigating = false;
 }
 
-// 6. الحفظ
+// 6. الحفظ (معدلة لتدعم الـ Edit والـ Create سوا)
 $('#btnSaveInvoice').on('click', async function () {
     const totalAmount = parseFloat($('#grandTotal').text());
     const paymentType = parseInt($('#paymentType').val());
 
     const { value: chosenStatus } = await Swal.fire({
-        title: 'تأكيد الحفظ',
+        title: invoiceId > 0 ? 'تأكيد تعديل الفاتورة' : 'تأكيد حفظ الفاتورة',
         text: `إجمالي الفاتورة: ${totalAmount} ج.م`,
         icon: 'question',
         showDenyButton: true,
@@ -230,10 +387,8 @@ $('#btnSaveInvoice').on('click', async function () {
     });
 
     if (chosenStatus === undefined) return;
-
     const statusValue = (chosenStatus === true) ? 3 : 1;
 
-    // === التعديل المطلوب: التحقق من الدفع الآجل مع المسودة ===
     if (statusValue === 1 && paymentType === 2) {
         Swal.fire({
             title: 'عملية غير صالحة',
@@ -241,9 +396,8 @@ $('#btnSaveInvoice').on('click', async function () {
             icon: 'warning',
             confirmButtonText: 'حسناً'
         });
-        return; // إيقاف العملية وعدم استكمال الحفظ
+        return;
     }
-    // ==========================================================
 
     let paidAmount = (statusValue === 3) ? totalAmount : 0;
 
@@ -280,9 +434,14 @@ $('#btnSaveInvoice').on('click', async function () {
         paidAmount = formValues;
     }
 
-    const apiUrl = window.SAVE_URL || '/SalesInvoices/Create';
+    // 🌟 تحديد مسار الحفظ الديناميكي الذكي
+    const defaultController = invoiceType === 'Purchase' ? 'PurchaseInvoices' : 'SalesInvoices';
+    const defaultAction = invoiceId > 0 ? 'Edit' : 'Create';
+    const apiUrl = window.SAVE_URL || `/${defaultController}/${defaultAction}`;
 
+    // جهزنا الـ Object وبنمرر جواه الـ Id كمان!
     const commandData = {
+        id: invoiceId, // لو 0 هيبقي إنشاء جديد، ولو أكبر من 0 السيرفر هيفهم إنه تعديل
         status: statusValue,
         paymentType: paymentType,
         paidAmount: paidAmount,
@@ -295,9 +454,9 @@ $('#btnSaveInvoice').on('click', async function () {
         }))
     };
 
-    if (window.PAGE_TYPE === 'Purchase') {
-        commandData.supplierName = $('#supplierName').val() || $('#clientName').val();
-        commandData.supplierPhone = $('#supplierPhone').val() || $('#clientPhone').val();
+    if (invoiceType === 'Purchase') {
+        commandData.supplierName = $('#clientName').val();
+        commandData.supplierPhone = $('#clientPhone').val();
     } else {
         commandData.customerName = $('#clientName').val();
         commandData.customerPhone = $('#clientPhone').val();
@@ -316,16 +475,18 @@ $('#btnSaveInvoice').on('click', async function () {
 
         const result = await response.json();
         if (result.success) {
-            let successText = 'تم حفظ الفاتورة بنجاح';
+            let successText = invoiceId > 0 ? 'تم تعديل الفاتورة بنجاح' : 'تم حفظ الفاتورة بنجاح';
+            const currentInvoiceId = result.invoiceId || invoiceId;
+
             if (paymentType === 2 && statusValue === 3) {
                 const remaining = totalAmount - paidAmount;
-                successText = `تم حفظ الفاتورة الآجلة<br>رقم الفاتورة: <strong>${result.invoiceId}</strong><br>المبلغ المدفوع: <strong>${paidAmount.toFixed(2)} ج.م</strong><br>المتبقي على العميل: <strong>${remaining.toFixed(2)} ج.م</strong>`;
+                successText += `<br>رقم الفاتورة: <strong>${currentInvoiceId}</strong><br>المبلغ المدفوع: <strong>${paidAmount.toFixed(2)} ج.م</strong><br>المتبقي: <strong>${remaining.toFixed(2)} ج.م</strong>`;
             } else {
-                successText += `<br>رقم الفاتورة: <strong>${result.invoiceId}</strong>`;
+                successText += `<br>رقم الفاتورة: <strong>${currentInvoiceId}</strong>`;
             }
 
             const printChoice = await Swal.fire({
-                title: 'تم الحفظ',
+                title: 'تمت العملية',
                 html: successText,
                 icon: 'success',
                 showCancelButton: true,
@@ -336,9 +497,14 @@ $('#btnSaveInvoice').on('click', async function () {
             });
 
             if (printChoice.isConfirmed) {
-                window.location.href = `/Invoices/Preview/${result.invoiceId}`;
+                window.location.href = `/Invoices/Preview/${currentInvoiceId}`;
             } else {
-                resetInvoice();
+                if (invoiceId > 0) {
+                    // لو تعديل، يفضل نرجعه لصفحة لستة الفواتير مثلاً بدال تصفير الشاشة
+                    window.location.href = `/${defaultController}/Index`;
+                } else {
+                    resetInvoice();
+                }
             }
         } else {
             Swal.fire('خطأ', result.message || 'فشل الحفظ', 'error');
@@ -351,6 +517,7 @@ $('#btnSaveInvoice').on('click', async function () {
 function resetInvoice() {
     invoiceItems = [];
     lastAddedIndex = -1;
+    pendingFocus = null;
     $('#clientName').val('');
     $('#clientPhone').val('');
     renderInvoice();

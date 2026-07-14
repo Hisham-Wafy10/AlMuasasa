@@ -220,5 +220,94 @@ namespace AlMuasasa.Application.Features.Invoices.SalesInvoice.CreateSalesInvoic
                 _uow.StockMovements.Add(movement);
             }
         }
+
+        public async Task UpdateAsync(int invoiceId, CreateSalesInvoiceDto request, CancellationToken cancellationToken = default)
+        {
+            await _uow.BeginTransactionAsync(cancellationToken);
+
+            try
+            {
+                var invoice = await _uow.Invoices.GetByIdAsync(invoiceId, cancellationToken);
+                if (invoice is null)
+                    throw new InvalidOperationException("الفاتورة غير موجودة.");
+
+                if (invoice.Type != InvoiceType.Sales)
+                    throw new InvalidOperationException("هذه العملية مخصصة لفواتير المبيعات فقط.");
+
+                if (invoice.Status == InvoiceStatus.Finalized)
+                    throw new InvalidOperationException("لا يمكن تعديل فاتورة نهائية.");
+
+                // تحميل الـ Items الحالية يدويًا (مفيش Include أو Lazy Loading متاحين)
+                var existingItems = await _uow.InvoiceItems.FindAsync(i => i.InvoiceId == invoiceId, cancellationToken);
+
+                var customerId = await GetOrCreateCustomerAsync(request, cancellationToken);
+
+                invoice.CustomerId = customerId;
+                invoice.PaymentType = (PaymentType)request.PaymentType;
+                invoice.UpdatedAt = DateTime.UtcNow;
+
+                // Soft Delete للعناصر القديمة كلها وإعادة بنائها من جديد
+                _uow.InvoiceItems.DeleteRange(existingItems);
+
+                var newItems = new List<InvoiceItem>();
+                decimal calculatedTotal = 0;
+                foreach (var item in request.Items)
+                {
+                    var lineTotal = item.Quantity * item.UnitPrice * (1 - (item.DiscountPct / 100));
+                    calculatedTotal += lineTotal;
+
+                    newItems.Add(new InvoiceItem
+                    {
+                        InvoiceId = invoice.Id,
+                        ProductId = item.ProductId,
+                        Description = item.ProductName,
+                        Quantity = item.Quantity,
+                        UnitPrice = item.UnitPrice,
+                        DiscountPercentage = item.DiscountPct,
+                        IsActive = true,
+                        CreatedAt = DateTime.UtcNow,
+                        UpdatedAt = DateTime.UtcNow
+                    });
+                }
+
+                _uow.InvoiceItems.AddRange(newItems);
+                invoice.Items = newItems; // عشان DeductStockAsync تلف عليها في نفس العملية
+
+                invoice.TotalAmount = calculatedTotal;
+
+                if (request.Status == InvoiceStatus.Finalized)
+                {
+                    invoice.PaidAmount = request.PaidAmount;
+                    invoice.RemainingAmount = invoice.TotalAmount - invoice.PaidAmount;
+                    invoice.Status = InvoiceStatus.Finalized;
+                    invoice.IsPendingPayment = invoice.PaymentType == PaymentType.Credit && invoice.RemainingAmount > 0;
+                }
+                else
+                {
+                    invoice.Status = InvoiceStatus.Draft;
+                    invoice.PaidAmount = 0;
+                    invoice.RemainingAmount = 0;
+                    invoice.IsPendingPayment = false;
+                }
+
+                _uow.Invoices.Update(invoice);
+
+                if (request.Status == InvoiceStatus.Finalized)
+                {
+                    await DeductStockAsync(invoice, cancellationToken);
+                    await ProcessPaymentAndDebtAsync(invoice, customerId, request, cancellationToken);
+                }
+
+                await _uow.SaveChangesAsync(cancellationToken);
+                await _uow.CommitTransactionAsync(cancellationToken);
+            }
+            catch
+            {
+                await _uow.RollbackTransactionAsync(cancellationToken);
+                throw;
+            }
+        }
+
+
     }
 }
