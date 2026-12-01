@@ -9,6 +9,7 @@ namespace AlMuasasa.Application.Features.Customers
 {
     public class CustomerService : ICustomerService
     {
+        private const string StatementClearancePaymentMethod = "__STATEMENT_CLEARANCE__";
         private readonly IUnitOfWork _uow;
 
         public CustomerService(IUnitOfWork uow)
@@ -139,103 +140,164 @@ namespace AlMuasasa.Application.Features.Customers
             await _uow.SaveChangesAsync(cancellationToken);
         }
 
-        public async Task<CustomerAccountStatementDto> GetAccountStatementAsync(int customerId, DateTime? startDate, DateTime? endDate, CancellationToken cancellationToken = default)
+        public async Task<CustomerAccountStatementDto> GetAccountStatementAsync(int customerId, DateTime? startDate, DateTime? endDate, CancellationToken cancellationToken = default, int? clearanceId = null)
         {
             var customer = await _uow.Customers.GetByIdAsync(customerId, cancellationToken);
             if (customer == null)
                 throw new NotFoundException(nameof(Customer), customerId);
 
-            var start = startDate ?? DateTime.MinValue;
-            var end = endDate ?? DateTime.MaxValue;
-
             // استدعاء الفواتير والمدفوعات
-            var customerInvoices = await _uow.Invoices.FindAsync(
+            var customerInvoices = (await _uow.Invoices.FindAsync(
                 i => i.CustomerId == customerId && i.Status != InvoiceStatus.Cancelled && i.IsActive,
-                cancellationToken);
+                cancellationToken)).ToList();
 
-            var customerPayments = await _uow.Payments.FindAsync(
+            var customerPayments = (await _uow.Payments.FindAsync(
                 p => p.CustomerId == customerId,
-                cancellationToken);
+                cancellationToken)).ToList();
 
-            // حساب الرصيد الافتتاحي
-            var invBefore = customerInvoices.Where(i => i.CreatedAt < start).Sum(i => i.TotalAmount);
-            var payBefore = customerPayments.Where(p => p.PaymentDate < start).Sum(p => p.Amount);
-            var openingBalance = invBefore - payBefore;
+            var clearances = customerPayments
+                .Where(IsStatementClearance)
+                .OrderBy(p => p.PaymentDate)
+                .ThenBy(p => p.Id)
+                .ToList();
+
+            var selectedClearanceIndex = clearanceId.HasValue
+                ? clearances.FindIndex(p => p.Id == clearanceId.Value)
+                : -1;
+            if (clearanceId.HasValue && selectedClearanceIndex < 0)
+                throw new NotFoundException("CustomerStatementClearance", clearanceId.Value);
+
+            DateTime? periodStartExclusive;
+            DateTime? periodEndInclusive;
+            if (clearanceId.HasValue)
+            {
+                var selectedClearance = clearances[selectedClearanceIndex];
+                periodStartExclusive = selectedClearanceIndex > 0
+                    ? clearances[selectedClearanceIndex - 1].PaymentDate
+                    : null;
+                periodEndInclusive = selectedClearance.PaymentDate;
+            }
+            else
+            {
+                periodStartExclusive = clearances.LastOrDefault()?.PaymentDate;
+                periodEndInclusive = endDate;
+            }
+
+            var effectiveStart = startDate ?? periodStartExclusive;
+            if (periodStartExclusive.HasValue && (!effectiveStart.HasValue || effectiveStart <= periodStartExclusive))
+                effectiveStart = periodStartExclusive;
+            var effectiveEnd = periodEndInclusive;
 
             var handledPaymentIds = new HashSet<int>();
-            var lines = new List<AccountStatementItemDto>();
+            var allLines = new List<AccountStatementItemDto>();
 
-            var invoicesInRange = customerInvoices.Where(i => i.CreatedAt >= start && i.CreatedAt <= end).OrderBy(i => i.CreatedAt).ToList();
-            var paymentsInRange = customerPayments.Where(p => p.PaymentDate >= start && p.PaymentDate <= end).ToList();
-
-            // 1. معالجة الفواتير (بنفس منطق الموردين)
-            foreach (var inv in invoicesInRange)
+            // 1. بناء سطور كل الفواتير من أول تعامل (عشان الرصيد الافتتاحي يطلع بنفس المنطق)
+            foreach (var inv in customerInvoices.OrderBy(i => i.CreatedAt))
             {
+                if (inv.Type == InvoiceType.Return)
+                {
+                    // المرتجع المسودة لا يؤثر على الحسابات
+                    if (inv.Status != InvoiceStatus.Finalized)
+                        continue;
+
+                    var parentInvoice = customerInvoices.FirstOrDefault(parent => parent.Id == inv.ParentInvoiceId);
+                    var isCreditReturn = parentInvoice?.PaymentType == PaymentType.Credit;
+
+                    // أي Payment متسجل على فاتورة المرتجع هو تسوية داخلية، مش سداد جديد
+                    var returnPayments = customerPayments.Where(p => p.InvoiceId == inv.Id).ToList();
+                    foreach (var rp in returnPayments) handledPaymentIds.Add(rp.Id);
+
+                    decimal paidAmount;
+                    decimal remainingAmount;
+
+                    if (!isCreditReturn)
+                    {
+                        // فاتورة نقدية: المرتجع بينقص الإجمالي والمدفوع بنفس القيمة، والمتبقي صفر
+                        paidAmount = -inv.TotalAmount;
+                        remainingAmount = 0;
+                    }
+                    else
+                    {
+                        // فاتورة آجلة: الجزء اللي اتخصم من المديونية = قيمة الـ Payment التسوية (لو موجود)
+                        // وإلا المرتجع كله اتخصم من المديونية
+                        var offsetAgainstDebt = returnPayments.Any()
+                            ? returnPayments.Sum(p => p.Amount)
+                            : inv.TotalAmount;
+
+                        var refundedCash = inv.TotalAmount - offsetAgainstDebt; // الزيادة اللي اتردت للعميل نقدي
+
+                        paidAmount = -refundedCash;
+                        remainingAmount = -offsetAgainstDebt;
+                    }
+
+                    allLines.Add(new AccountStatementItemDto
+                    {
+                        Date = inv.CreatedAt,
+                        Type = "Return",
+                        Reference = inv.Id,
+                        Description = $"مرتجع مبيعات رقم {inv.Id}",
+                        TotalAmount = -inv.TotalAmount,
+                        PaidAmount = paidAmount,
+                        RemainingAmount = remainingAmount,
+                        Debit = -inv.TotalAmount,
+                        Credit = paidAmount,
+                        Notes = inv.Notes
+                    });
+                    continue;
+                }
+
+                if (inv.Type != InvoiceType.Sales)
+                    continue;
+
                 if (inv.PaymentType == PaymentType.Cash)
                 {
-                    lines.Add(new AccountStatementItemDto
+                    allLines.Add(new AccountStatementItemDto
                     {
                         Date = inv.CreatedAt,
                         Type = "Invoice",
                         Reference = inv.Id,
                         Description = $"فاتورة مبيعات نقدية رقم {inv.Id}",
-                        TotalAmount = inv.TotalAmount,     // 👈 إضافة الحقول الناقصة
-                        PaidAmount = inv.TotalAmount,      // 👈
-                        RemainingAmount = 0,               // 👈
+                        TotalAmount = inv.TotalAmount,
+                        PaidAmount = inv.TotalAmount,
+                        RemainingAmount = 0,
                         Debit = inv.TotalAmount,
                         Credit = inv.TotalAmount,
                         Notes = inv.Notes
                     });
 
-                    var cashPayments = customerPayments.Where(p => p.InvoiceId == inv.Id).Select(p => p.Id);
-                    foreach (var pId in cashPayments) handledPaymentIds.Add(pId);
+                    foreach (var pId in customerPayments.Where(p => p.InvoiceId == inv.Id).Select(p => p.Id))
+                        handledPaymentIds.Add(pId);
                 }
                 else
                 {
                     var sameDayPayment = customerPayments.FirstOrDefault(p => p.InvoiceId == inv.Id && !handledPaymentIds.Contains(p.Id));
+                    var paid = sameDayPayment?.Amount ?? 0;
+
+                    allLines.Add(new AccountStatementItemDto
+                    {
+                        Date = inv.CreatedAt,
+                        Type = "Invoice",
+                        Reference = inv.Id,
+                        Description = $"فاتورة مبيعات آجلة رقم {inv.Id}",
+                        TotalAmount = inv.TotalAmount,
+                        PaidAmount = paid,
+                        RemainingAmount = inv.TotalAmount - paid,
+                        Debit = inv.TotalAmount,
+                        Credit = paid,
+                        Notes = inv.Notes
+                    });
 
                     if (sameDayPayment != null)
-                    {
-                        lines.Add(new AccountStatementItemDto
-                        {
-                            Date = inv.CreatedAt,
-                            Type = "Invoice",
-                            Reference = inv.Id,
-                            Description = $"فاتورة مبيعات آجلة رقم {inv.Id}",
-                            TotalAmount = inv.TotalAmount,
-                            PaidAmount = sameDayPayment.Amount,
-                            RemainingAmount = inv.TotalAmount - sameDayPayment.Amount,
-                            Debit = inv.TotalAmount,
-                            Credit = sameDayPayment.Amount,
-                            Notes = inv.Notes
-                        });
                         handledPaymentIds.Add(sameDayPayment.Id);
-                    }
-                    else
-                    {
-                        lines.Add(new AccountStatementItemDto
-                        {
-                            Date = inv.CreatedAt,
-                            Type = "Invoice",
-                            Reference = inv.Id,
-                            Description = $"فاتورة مبيعات آجلة رقم {inv.Id}",
-                            TotalAmount = inv.TotalAmount,
-                            PaidAmount = 0,
-                            RemainingAmount = inv.TotalAmount,
-                            Debit = inv.TotalAmount,
-                            Credit = 0,
-                            Notes = inv.Notes
-                        });
-                    }
                 }
             }
 
-            // 2. معالجة المدفوعات اللاحقة
-            foreach (var pay in paymentsInRange)
+            // 2. المدفوعات اللاحقة (اللي مش متسجلة جوه سطر فاتورة أو مرتجع)
+            foreach (var pay in customerPayments.Where(p => !IsStatementClearance(p)))
             {
                 if (handledPaymentIds.Contains(pay.Id)) continue;
 
-                lines.Add(new AccountStatementItemDto
+                allLines.Add(new AccountStatementItemDto
                 {
                     Date = pay.PaymentDate,
                     Type = "Payment",
@@ -250,10 +312,23 @@ namespace AlMuasasa.Application.Features.Customers
                 });
             }
 
-            // 3. ترتيب زمني وحساب الرصيد التراكمي
-            lines = lines.OrderBy(l => l.Date)
-                         .ThenBy(l => l.Type == "Invoice" ? 0 : 1) // عشان الفاتورة تنزل قبل السداد في نفس اليوم
-                         .ToList();
+            // 3. الرصيد الافتتاحي = صافي كل السطور قبل تاريخ البداية
+            var periodLines = allLines
+                .Where(l => (!periodStartExclusive.HasValue || l.Date > periodStartExclusive.Value) &&
+                            (!effectiveEnd.HasValue || l.Date <= effectiveEnd.Value))
+                .ToList();
+
+            var openingBalance = periodLines
+                .Where(l => effectiveStart.HasValue && l.Date < effectiveStart.Value)
+                .Sum(l => l.Debit - l.Credit);
+
+            // 4. سطور الفترة المطلوبة + ترتيب زمني وحساب الرصيد التراكمي
+            var lines = periodLines
+                .Where(l => (!effectiveStart.HasValue || l.Date >= effectiveStart.Value) &&
+                            (!effectiveEnd.HasValue || l.Date <= effectiveEnd.Value))
+                .OrderBy(l => l.Date)
+                .ThenBy(l => l.Type == "Invoice" ? 0 : 1) // الفاتورة قبل السداد/المرتجع في نفس اليوم
+                .ToList();
 
             var runningBalance = openingBalance;
             foreach (var item in lines)
@@ -265,10 +340,11 @@ namespace AlMuasasa.Application.Features.Customers
             return new CustomerAccountStatementDto
             {
                 CustomerId = customer.Id,
+                ClearanceId = clearanceId,
                 CustomerName = customer.Name,
                 PhoneNumber = customer.PhoneNumber,
-                StartDate = startDate,
-                EndDate = endDate,
+                StartDate = effectiveStart,
+                EndDate = effectiveEnd,
                 OpeningBalance = openingBalance,
                 TotalDebit = lines.Sum(l => l.Debit),
                 TotalCredit = lines.Sum(l => l.Credit),
@@ -276,6 +352,71 @@ namespace AlMuasasa.Application.Features.Customers
                 Items = lines
             };
         }
+
+        public async Task<IReadOnlyList<CustomerStatementClearanceDto>> GetStatementClearancesAsync(
+            int customerId,
+            CancellationToken cancellationToken = default)
+        {
+            var customer = await _uow.Customers.GetByIdAsync(customerId, cancellationToken);
+            if (customer is null)
+                throw new NotFoundException(nameof(Customer), customerId);
+
+            var payments = (await _uow.Payments.FindAsync(
+                p => p.CustomerId == customerId,
+                cancellationToken))
+                .Where(IsStatementClearance)
+                .OrderBy(p => p.PaymentDate)
+                .ThenBy(p => p.Id)
+                .ToList();
+
+            return payments.Select((payment, index) => new CustomerStatementClearanceDto
+            {
+                Id = payment.Id,
+                Date = payment.PaymentDate,
+                PreviousClearanceDate = index > 0 ? payments[index - 1].PaymentDate : null
+            }).Reverse().ToList();
+        }
+
+        public async Task SettleAccountStatementAsync(int customerId, CancellationToken cancellationToken = default)
+        {
+            await _uow.BeginTransactionAsync(cancellationToken);
+            try
+            {
+                var customer = await _uow.Customers.GetByIdAsync(customerId, cancellationToken);
+                if (customer is null)
+                    throw new NotFoundException(nameof(Customer), customerId);
+
+                var statement = await GetAccountStatementAsync(customerId, null, null, cancellationToken);
+                if (Math.Abs(statement.ClosingBalance) > 0.01m || Math.Abs(customer.CurrentDebt) > 0.01m)
+                    throw new InvalidOperationException(
+                        $"لا يمكن تصفية الحساب؛ رصيد الكشف {statement.ClosingBalance:N2} جنيه، والمديونية المسجلة {customer.CurrentDebt:N2} جنيه. يجب تسوية الرصيدين أولاً.");
+
+                var now = DateTime.UtcNow;
+                _uow.Payments.Add(new Payment
+                {
+                    CustomerId = customerId,
+                    Amount = 0,
+                    PaymentDate = now,
+                    PaymentMethod = StatementClearancePaymentMethod,
+                    Notes = "تصفية كشف حساب العميل",
+                    CreatedAt = now,
+                    UpdatedAt = now,
+                    IsActive = true
+                });
+
+                await _uow.SaveChangesAsync(cancellationToken);
+                await _uow.CommitTransactionAsync(cancellationToken);
+            }
+            catch
+            {
+                await _uow.RollbackTransactionAsync(cancellationToken);
+                throw;
+            }
+        }
+
+        private static bool IsStatementClearance(Payment payment) =>
+            payment.PaymentMethod == StatementClearancePaymentMethod;
+
         public async Task<IEnumerable<InvoiceDto>> GetPendingInvoicesAsync(int customerId, CancellationToken cancellationToken = default)
         {
             var invoices = await _uow.Invoices.FindAsync(

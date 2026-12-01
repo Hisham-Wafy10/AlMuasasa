@@ -1,5 +1,6 @@
 ﻿using AlMuasasa.Application.Features.Products;
 using AlMuasasa.Application.Features.Products.DTOs;
+using AlMuasasa.Application.Common.Exceptions;
 using AlMuasasa.Web.Models.Products;
 using AlMuasasa.Web.ViewModels.Products;
 using Microsoft.AspNetCore.Mvc;
@@ -38,6 +39,67 @@ namespace AlMuasasa.Web.Controllers
         {
             var products = await _productService.GetByCategoryAsync(categoryId);
             return Ok(products);
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> UpdatePrices(int categoryId, int targetField)
+        {
+            try
+            {
+                var result = await _productService.GetBulkPriceUpdateAsync(categoryId, targetField);
+                var viewModel = new UpdatePricesViewModel
+                {
+                    CategoryId = result.CategoryId,
+                    TargetField = result.TargetField,
+                    CategoryPath = result.CategoryPath,
+                    TargetFieldDisplayName = result.TargetFieldDisplayName,
+                    Items = result.Items.Select(item => new UpdatePriceItemViewModel
+                    {
+                        ProductId = item.ProductId,
+                        ProductName = item.ProductName,
+                        Unit = item.Unit,
+                        CategoryPath = item.CategoryPath,
+                        OldValue = item.OldValue,
+                        NewValue = item.OldValue
+                    }).ToList()
+                };
+
+                return View(viewModel);
+            }
+            catch (InvalidOperationException ex)
+            {
+                TempData["Error"] = ex.Message;
+                return RedirectToAction(nameof(Index));
+            }
+            catch (NotFoundException)
+            {
+                return NotFound();
+            }
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> ApplyBulkPrices(UpdatePricesViewModel model)
+        {
+            try
+            {
+                var updatedCount = await _productService.ApplyBulkPriceUpdateAsync(
+                    model.CategoryId,
+                    model.TargetField,
+                    (model.Items ?? new List<UpdatePriceItemViewModel>())
+                        .Select(item => new BulkPriceUpdateValueDto
+                        {
+                            ProductId = item.ProductId,
+                            NewValue = item.NewValue
+                        })
+                        .ToList());
+
+                return Json(new { success = true, data = new { updatedCount } });
+            }
+            catch (Exception ex) when (ex is InvalidOperationException || ex is NotFoundException)
+            {
+                return BadRequest(new { success = false, message = ex.Message });
+            }
         }
 
         public IActionResult Create()

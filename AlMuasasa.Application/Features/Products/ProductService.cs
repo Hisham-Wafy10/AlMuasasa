@@ -5,6 +5,7 @@ using AlMuasasa.Application.Features.Products.DTOs;
 using AlMuasasa.Domain.Entities;
 using AlMuasasa.Domain.Interfaces;
 using Microsoft.EntityFrameworkCore;
+using System.Collections.Generic;
 using System.Linq;
 
 namespace AlMuasasa.Application.Features.Products
@@ -106,6 +107,168 @@ namespace AlMuasasa.Application.Features.Products
                 Unit = p.Unit,
                 CategoryName = category?.Name
             }).ToList();
+        }
+
+        public async Task<BulkPriceUpdateDto> GetBulkPriceUpdateAsync(
+            int categoryId,
+            int targetField,
+            CancellationToken cancellationToken = default)
+        {
+            var category = await _context.Categories
+                .AsNoTracking()
+                .FirstOrDefaultAsync(c => c.Id == categoryId && c.IsActive, cancellationToken);
+            if (category is null)
+                throw new NotFoundException(nameof(Category), categoryId);
+
+            var fieldName = GetPriceFieldName(targetField);
+            var categories = await _context.Categories
+                .AsNoTracking()
+                .Where(c => c.IsActive)
+                .Select(c => new CategoryNode(c.Id, c.ParentCategoryId, c.Path))
+                .ToListAsync(cancellationToken);
+            var categoryIds = GetDescendantCategoryIds(categoryId, categories);
+            var categoryPaths = categories.ToDictionary(c => c.Id, c => c.Path);
+
+            var products = await _context.Products
+                .AsNoTracking()
+                .Where(p => p.IsActive && categoryIds.Contains(p.CategoryId))
+                .OrderBy(p => p.Name)
+                .Select(p => new
+                {
+                    p.Id,
+                    p.Name,
+                    p.Unit,
+                    p.CategoryId,
+                    p.StandardListPrice,
+                    p.PurchaseDiscountPercent,
+                    p.SalesDiscountPercent
+                })
+                .ToListAsync(cancellationToken);
+
+            return new BulkPriceUpdateDto
+            {
+                CategoryId = categoryId,
+                TargetField = targetField,
+                CategoryPath = category.Path,
+                TargetFieldDisplayName = fieldName,
+                Items = products.Select(p => new BulkPriceUpdateItemDto
+                {
+                    ProductId = p.Id,
+                    ProductName = p.Name,
+                    Unit = p.Unit,
+                    CategoryPath = categoryPaths.GetValueOrDefault(p.CategoryId, "بدون تصنيف"),
+                    OldValue = GetProductPriceValue(p.StandardListPrice, p.PurchaseDiscountPercent, p.SalesDiscountPercent, targetField)
+                }).ToList()
+            };
+        }
+
+        public async Task<int> ApplyBulkPriceUpdateAsync(
+            int categoryId,
+            int targetField,
+            IReadOnlyCollection<BulkPriceUpdateValueDto> items,
+            CancellationToken cancellationToken = default)
+        {
+            GetPriceFieldName(targetField);
+            if (items is null || items.Count == 0)
+                throw new InvalidOperationException("أدخل قيمة جديدة لمنتج واحد على الأقل.");
+
+            var values = items.Where(i => i.NewValue.HasValue).ToList();
+            if (values.Count == 0)
+                throw new InvalidOperationException("أدخل قيمة جديدة لمنتج واحد على الأقل.");
+            if (values.Any(i => i.ProductId <= 0) || values.Select(i => i.ProductId).Distinct().Count() != values.Count)
+                throw new InvalidOperationException("قائمة المنتجات غير صحيحة أو تحتوي على منتجات مكررة.");
+
+            foreach (var item in values)
+            {
+                if (item.NewValue < 0 || (targetField != 1 && item.NewValue > 100))
+                    throw new InvalidOperationException(targetField == 1
+                        ? "السعر يجب أن يكون صفرًا أو أكبر."
+                        : "نسبة الخصم يجب أن تكون بين 0 و100.");
+            }
+
+            var categoryExists = await _context.Categories
+                .AnyAsync(c => c.Id == categoryId && c.IsActive, cancellationToken);
+            if (!categoryExists)
+                throw new NotFoundException(nameof(Category), categoryId);
+
+            var categories = await _context.Categories
+                .AsNoTracking()
+                .Where(c => c.IsActive)
+                .Select(c => new CategoryNode(c.Id, c.ParentCategoryId, c.Path))
+                .ToListAsync(cancellationToken);
+            var categoryIds = GetDescendantCategoryIds(categoryId, categories);
+
+            await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
+            try
+            {
+                var productIds = values.Select(i => i.ProductId).ToList();
+                var products = await _context.Products
+                    .Where(p => p.IsActive && categoryIds.Contains(p.CategoryId) && productIds.Contains(p.Id))
+                    .ToListAsync(cancellationToken);
+
+                if (products.Count != values.Count)
+                    throw new InvalidOperationException("تغيرت قائمة المنتجات أو يوجد منتج خارج التصنيف المحدد. حدّث الصفحة وحاول مرة أخرى.");
+
+                var valuesByProductId = values.ToDictionary(i => i.ProductId, i => i.NewValue!.Value);
+                foreach (var product in products)
+                {
+                    var newValue = valuesByProductId[product.Id];
+                    switch (targetField)
+                    {
+                        case 1: product.StandardListPrice = newValue; break;
+                        case 2: product.PurchaseDiscountPercent = newValue; break;
+                        case 3: product.SalesDiscountPercent = newValue; break;
+                    }
+                    product.UpdatedAt = DateTime.UtcNow;
+                }
+
+                await _context.SaveChangesAsync(cancellationToken);
+                await transaction.CommitAsync(cancellationToken);
+                return products.Count;
+            }
+            catch
+            {
+                await transaction.RollbackAsync(cancellationToken);
+                throw;
+            }
+        }
+
+        private static string GetPriceFieldName(int targetField) => targetField switch
+        {
+            1 => "سعر اللستة",
+            2 => "خصم الشراء",
+            3 => "خصم البيع",
+            _ => throw new InvalidOperationException("حقل السعر المطلوب غير صحيح.")
+        };
+
+        private static decimal GetProductPriceValue(decimal listPrice, decimal purchaseDiscount, decimal salesDiscount, int targetField) => targetField switch
+        {
+            1 => listPrice,
+            2 => purchaseDiscount,
+            3 => salesDiscount,
+            _ => throw new InvalidOperationException("حقل السعر المطلوب غير صحيح.")
+        };
+
+        private sealed record CategoryNode(int Id, int? ParentCategoryId, string Path);
+
+        private static HashSet<int> GetDescendantCategoryIds(int rootCategoryId, IEnumerable<CategoryNode> categories)
+        {
+            var categoryInfo = categories.ToList();
+
+            var ids = new HashSet<int> { rootCategoryId };
+            var pending = new Queue<int>();
+            pending.Enqueue(rootCategoryId);
+            while (pending.Count > 0)
+            {
+                var parentId = pending.Dequeue();
+                foreach (var child in categoryInfo.Where(c => c.ParentCategoryId == parentId))
+                {
+                    if (ids.Add(child.Id))
+                        pending.Enqueue(child.Id);
+                }
+            }
+
+            return ids;
         }
 
         public async Task<int> CreateAsync(string name, string? description, decimal standardListPrice, decimal purchaseDiscountPercent, decimal salesDiscountPercent, decimal stockQuantity, decimal minStockLevel, string? unit, int categoryId, bool isActive, CancellationToken cancellationToken = default)

@@ -7,9 +7,10 @@
 @* 1. الجزء العلوي: الأزرار *@
 <div class="d-flex justify-content-between align-items-center mb-4">
     <h2>📦 المنتجات</h2>
-    <div class="btn-group">
-
-       
+    <div class="btn-group flex-wrap gap-1">
+        <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#priceUpdateModal">
+            <i class="bi bi-arrow-repeat me-1"></i>تحديث الأسعار
+        </button>
         <a asp-action="Create" class="btn btn-primary">+ إضافة منتج جديد</a>
     </div>
 </div>
@@ -139,9 +140,73 @@
     </div>
 </div>
 
+<div class="modal fade" id="priceUpdateModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title fw-bold"><i class="bi bi-arrow-repeat me-2"></i>تحديث الأسعار</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="إغلاق"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label for="priceUpdateCategory" class="form-label fw-bold">التصنيف الرئيسي</label>
+                    <select id="priceUpdateCategory" class="form-select">
+                        <option value="">جارٍ تحميل التصنيفات...</option>
+                    </select>
+                    <small class="text-muted">سيشمل التصنيف وكل التصنيفات الفرعية تحته.</small>
+                </div>
+                <div>
+                    <label for="priceUpdateField" class="form-label fw-bold">الحقل المراد تحديثه</label>
+                    <select id="priceUpdateField" class="form-select">
+                        <option value="1">سعر اللستة</option>
+                        <option value="2">خصم الشراء</option>
+                        <option value="3">خصم البيع</option>
+                    </select>
+                </div>
+            </div>
+            <div class="modal-footer bg-light">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">إلغاء</button>
+                <button type="button" id="btnPriceUpdateGo" class="btn btn-primary px-4">موافق</button>
+            </div>
+        </div>
+    </div>
+</div>
+
 @section Scripts {
 
     <script src="~/lib/sweetalert2/sweetalert2.all.min.js"></script>
    
    <script src="~/js/Category-Modal.js"> </script>
+   <script>
+       $(function () {
+           const $category = $('#priceUpdateCategory');
+           $('#priceUpdateModal').on('show.bs.modal', function () {
+               $category.html('<option value="">جارٍ تحميل التصنيفات...</option>');
+               $.getJSON('@Url.Action("GetFlatCategories", "Categories")')
+                   .done(function (categories) {
+                       $category.empty().append('<option value="">-- اختر التصنيف --</option>');
+                       categories.forEach(function (category) {
+                           const level = Number(category.level) || 1;
+                           const prefix = level > 1 ? '  '.repeat(level - 1) + '↳ ' : '';
+                           $('<option>').val(category.id).text(prefix + category.text).appendTo($category);
+                       });
+                   })
+                   .fail(function () {
+                       $category.html('<option value="">فشل تحميل التصنيفات</option>');
+                   });
+           });
+
+           $('#btnPriceUpdateGo').on('click', function () {
+               const categoryId = $category.val();
+               if (!categoryId) {
+                   Swal.fire('تنبيه', 'الرجاء اختيار التصنيف أولاً.', 'warning');
+                   return;
+               }
+               const targetField = $('#priceUpdateField').val();
+               window.location.href = '@Url.Action("UpdatePrices", "Products")' +
+                   '?categoryId=' + encodeURIComponent(categoryId) +
+                   '&targetField=' + encodeURIComponent(targetField);
+           });
+       });
+   </script>
 }

@@ -70,7 +70,7 @@
                             </tr>
                         </thead>
                         <tbody id="invoiceBody">
-                            @* يتم ملؤه عبر JS عند الضغط على Enter في الجدول الأيمن *@
+                            @* يتم ملؤه عبر JS بمجرد كتابة الكمية في الجدول الأيمن *@
                         </tbody>
                     </table>
                 </div>
@@ -112,11 +112,23 @@
             background-color: #fff5f5 !important;
         }
 
-        .return-qty-input:focus {
-            background-color: #fff3cd;
-            border-color: #ffc107;
-            box-shadow: 0 0 0 0.25rem rgba(255, 193, 7, 0.25);
+        /* إخفاء عداد الأسهم من خانة كمية المرتجع */
+        .return-qty-input::-webkit-outer-spin-button,
+        .return-qty-input::-webkit-inner-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
         }
+
+        .return-qty-input {
+            -moz-appearance: textfield;
+            appearance: textfield;
+        }
+
+            .return-qty-input:focus {
+                background-color: #fff3cd;
+                border-color: #ffc107;
+                box-shadow: 0 0 0 0.25rem rgba(255, 193, 7, 0.25);
+            }
     </style>
 }
 

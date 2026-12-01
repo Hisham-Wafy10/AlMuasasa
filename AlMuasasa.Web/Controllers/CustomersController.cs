@@ -38,16 +38,17 @@ namespace AlMuasasa.Web.Controllers
             return View(viewModel);
         }
 
-        public async Task<IActionResult> AccountStatement(int id, DateTime? startDate = null, DateTime? endDate = null)
+        public async Task<IActionResult> AccountStatement(int id, DateTime? startDate = null, DateTime? endDate = null, int? clearanceId = null)
         {
             try
             {
-                var statementDto = await _customerService.GetAccountStatementAsync(id, startDate, endDate);
+                var statementDto = await _customerService.GetAccountStatementAsync(id, startDate, endDate, clearanceId: clearanceId);
 
                 // تحويل الـ DTO المرجع من السيرفيس مباشرة إلى الـ ViewModel الخاص بالـ View
                 var viewModel = new AccountStatementViewModel
                 {
                     CustomerId = statementDto.CustomerId,
+                    ClearanceId = statementDto.ClearanceId,
                     CustomerName = statementDto.CustomerName,
                    // CurrentBalance = statementDto.CurrentBalance,
                     StartDate = statementDto.StartDate,
@@ -80,12 +81,49 @@ namespace AlMuasasa.Web.Controllers
             }
         }
 
-        public async Task<IActionResult> AccountStatementPrint(int id, DateTime? startDate = null, DateTime? endDate = null)
+        public async Task<IActionResult> AccountStatementPrint(int id, DateTime? startDate = null, DateTime? endDate = null, int? clearanceId = null)
         {
             try
             {
-                var statement = await _customerService.GetAccountStatementAsync(id, startDate, endDate);
+                var statement = await _customerService.GetAccountStatementAsync(id, startDate, endDate, clearanceId: clearanceId);
                 return View(statement);
+            }
+            catch (NotFoundException)
+            {
+                return NotFound();
+            }
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> SettleAccountStatement(int id)
+        {
+            try
+            {
+                await _customerService.SettleAccountStatementAsync(id);
+                TempData["Success"] = "تمت تصفية الحساب وحفظ السجل بنجاح.";
+            }
+            catch (InvalidOperationException ex)
+            {
+                TempData["Error"] = ex.Message;
+            }
+            catch (NotFoundException)
+            {
+                return NotFound();
+            }
+
+            return RedirectToAction(nameof(AccountStatement), new { id });
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> StatementClearanceHistory(int id)
+        {
+            try
+            {
+                ViewBag.CustomerId = id;
+                ViewBag.CustomerName = (await _customerService.GetByIdAsync(id)).Name;
+                var clearances = await _customerService.GetStatementClearancesAsync(id);
+                return View(clearances);
             }
             catch (NotFoundException)
             {

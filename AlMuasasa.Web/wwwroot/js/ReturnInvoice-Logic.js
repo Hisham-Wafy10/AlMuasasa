@@ -2,6 +2,16 @@
 let returnItems = [];
 let originalInvoiceId = null;
 
+// طابق القيم دي مع الـ Enum في الـ C#
+const STATUS = { Draft: 1, Finalized: 3 };
+
+const toast = Swal.mixin({
+    toast: true,
+    position: 'top-end',
+    showConfirmButton: false,
+    timer: 2000
+});
+
 $(document).ready(function () {
     $('#parentInvoiceNumber').on('keypress', function (e) {
         if (e.which === 13) {
@@ -41,6 +51,10 @@ async function fetchOriginalInvoice() {
                 discountPct: parseFloat(item.discountPct || item.DiscountPct || 0)
             }));
 
+            // فاتورة جديدة = نبدأ مرتجع جديد من الصفر
+            returnItems = [];
+            renderReturnTable();
+
             $('#originalInvoiceInfo').removeClass('d-none');
             $('#searchPlaceholder').addClass('d-none');
             $('#refClientName').text(data.customerName || data.CustomerName || '');
@@ -71,49 +85,79 @@ function renderOriginalTable() {
                 </td>
                 <td class="text-center"><span class="badge bg-secondary">${item.quantity}</span></td>
                 <td class="text-center">
-                    <input type="number" class="form-control form-control-sm return-qty-input text-center mx-auto" 
-                           style="width: 80px;" 
-                           min="0" max="${item.quantity}" 
+                    <input type="number" class="form-control form-control-sm return-qty-input text-center mx-auto"
+                           style="width: 80px;"
+                           min="0" max="${item.quantity}"
                            placeholder="0"
-                           onkeypress="handleReturnEnter(event, ${index}, this)">
+                           data-product-id="${item.productId}"
+                           oninput="handleReturnInput(${index}, this)"
+                           onkeydown="handleReturnKeydown(event, this)"
+                           onwheel="this.blur()">
                 </td>
             </tr>
         `);
     });
 }
 
-function handleReturnEnter(event, index, input) {
-    if (event.which === 13) {
-        event.preventDefault();
-        const qty = parseFloat(input.value);
-        const originalItem = originalItems[index];
+// يتنفذ مع كل رقم بيكتبه المستخدم (بدون Enter)
+function handleReturnInput(index, input) {
+    const originalItem = originalItems[index];
+    let qty = parseFloat(input.value);
 
-        if (isNaN(qty) || qty <= 0) return;
+    // فاضي أو صفر: نشيل الصنف من المرتجع
+    if (isNaN(qty) || qty <= 0) {
+        removeReturnItemByProduct(originalItem.productId);
+        return;
+    }
 
-        if (qty > originalItem.quantity) {
-            Swal.fire('تنبيه', 'الكمية المدخلة أكبر من الكمية المباعة أساساً!', 'warning');
-            return;
-        }
+    // أكبر من المباع: نثبّتها على أقصى كمية مع تنبيه خفيف (بدون ما نقفل الكتابة)
+    if (qty > originalItem.quantity) {
+        qty = originalItem.quantity;
+        input.value = qty;
+        toast.fire({ icon: 'warning', title: `أقصى كمية مباعة: ${qty}` });
+    }
 
-        const existingIndex = returnItems.findIndex(i => i.productId === originalItem.productId);
-        if (existingIndex > -1) {
-            returnItems[existingIndex].quantity = qty;
-        } else {
-            returnItems.push({
-                productId: originalItem.productId,
-                productName: originalItem.productName,
-                quantity: qty,
-                unitPrice: originalItem.unitPrice,
-                discountPct: originalItem.discountPct
-            });
-        }
+    const existing = returnItems.find(i => i.productId === originalItem.productId);
+    if (existing) {
+        existing.quantity = qty;
+    } else {
+        returnItems.push({
+            productId: originalItem.productId,
+            productName: originalItem.productName,
+            quantity: qty,
+            unitPrice: originalItem.unitPrice,
+            discountPct: originalItem.discountPct
+        });
+    }
 
-        renderReturnTable();
-        input.value = '';
+    renderReturnTable();
+}
+
+// التنقل بالكيبورد بين خانات كمية المرتجع:
+// السهم لأسفل / Enter = الصف التالي، السهم لأعلى = الصف السابق
+// (ومنع تغيير الرقم بالأسهم)
+function handleReturnKeydown(event, input) {
+    const key = event.key;
+    if (key !== 'Enter' && key !== 'ArrowDown' && key !== 'ArrowUp') return;
+
+    event.preventDefault();
+    const $inputs = $('.return-qty-input');
+    const current = $inputs.index(input);
+    const target = (key === 'ArrowUp') ? current - 1 : current + 1;
+
+    if (target >= 0 && target < $inputs.length) {
+        $inputs.eq(target).focus().select();
     }
 }
 
-// 1. تحديث دالة رسم الجدول لإضافة زر الحذف بشكل صحيح
+function removeReturnItemByProduct(productId) {
+    const idx = returnItems.findIndex(i => i.productId === productId);
+    if (idx > -1) {
+        returnItems.splice(idx, 1);
+        renderReturnTable();
+    }
+}
+
 function renderReturnTable() {
     const $body = $('#invoiceBody');
     $body.empty();
@@ -144,13 +188,14 @@ function renderReturnTable() {
     $('#btnSaveInvoice').prop('disabled', returnItems.length === 0);
 }
 
-// 2. دالة الحذف المباشرة
+// الحذف من الجدول الأيسر + تصفير الـ input المقابل في الجدول الأيمن
 function removeFromReturn(index) {
+    const productId = returnItems[index].productId;
     returnItems.splice(index, 1);
+    $(`.return-qty-input[data-product-id="${productId}"]`).val('');
     renderReturnTable();
 }
 
-// 3. تحديث دالة الحفظ لإظهار رسالة الاختيار وإرسال الحالة
 async function saveReturnInvoice() {
     if (returnItems.length === 0 || !originalInvoiceId) {
         Swal.fire('تنبيه', `لا يمكن الحفظ:\n• عدد الأصناف: ${returnItems.length}\n• معرف الفاتورة: ${originalInvoiceId || 'غير محدد'}`, 'warning');
@@ -160,7 +205,7 @@ async function saveReturnInvoice() {
     const totalAmount = parseFloat($('#grandTotal').text());
 
     // --- رسالة الاختيار (مسودة أم نهائي) ---
-    const { value: chosenStatus } = await Swal.fire({
+    const result0 = await Swal.fire({
         title: 'تأكيد حفظ المرتجع',
         text: `إجمالي قيمة المرتجع: ${totalAmount.toFixed(2)} ج.م`,
         icon: 'question',
@@ -169,16 +214,14 @@ async function saveReturnInvoice() {
         confirmButtonText: 'تأكيد نهائي',
         denyButtonText: 'حفظ مسودة',
         cancelButtonText: 'إلغاء',
-        confirmButtonColor: '#dc3545', // لون أحمر مناسب للمرتجعات
+        confirmButtonColor: '#dc3545',
         denyButtonColor: '#6c757d',
     });
 
-    // إذا ضغط المستخدم على "إلغاء" أو أغلق النافذة
-    if (chosenStatus === undefined) return;
+    // إلغاء أو إغلاق النافذة
+    if (!result0.isConfirmed && !result0.isDenied) return;
 
-    // تحديد قيمة الـ Status:
-    // تأكد أن رقم 2 يعبر عن Finalized ورقم 1 يعبر عن Draft في الـ Enum الخاص بك في #C
-    const statusValue = (chosenStatus === true) ? 3 : 1;
+    const statusValue = result0.isConfirmed ? STATUS.Finalized : STATUS.Draft;
 
     const $btn = $('#btnSaveInvoice');
     $btn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm" role="status"></span> جاري الحفظ...');
@@ -186,7 +229,7 @@ async function saveReturnInvoice() {
     const requestData = {
         parentInvoiceId: originalInvoiceId,
         totalAmount: totalAmount,
-        status: statusValue, // ✅ إرسال الحالة هنا بناءً على اختيار المستخدم
+        status: statusValue,
         items: returnItems.map(item => ({
             productId: item.productId,
             quantity: item.quantity,
@@ -199,8 +242,6 @@ async function saveReturnInvoice() {
         const tokenElement = document.querySelector('input[name="__RequestVerificationToken"]');
         const token = tokenElement ? tokenElement.value : '';
 
-        // تأكد أن الـ saveInvoiceUrl معرفة في الـ HTML كالتالي:
-        // const saveInvoiceUrl = '@Url.Action("Create", "ReturnInvoices")';
         const apiUrl = typeof saveInvoiceUrl !== 'undefined' ? saveInvoiceUrl : '/ReturnInvoices/Create';
 
         const response = await fetch(apiUrl, {
@@ -215,11 +256,11 @@ async function saveReturnInvoice() {
         const result = await response.json();
 
         if (response.ok && result.success) {
-            let msg = statusValue === 2 ? 'تم حفظ فاتورة المرتجع النهائية بنجاح' : 'تم حفظ مسودة المرتجع بنجاح';
+            const isFinal = statusValue === STATUS.Finalized;
+            const msg = isFinal ? 'تم حفظ فاتورة المرتجع النهائية بنجاح' : 'تم حفظ المرتجع بنجاح';
 
             Swal.fire('تم بنجاح', msg, 'success').then(() => {
-                // توجيه المستخدم لصفحة الطباعة إذا كان الحفظ نهائياً، أو إعادة تحميل الصفحة
-                if (statusValue === 2 && result.previewUrl) {
+                if (isFinal && result.previewUrl) {
                     window.location.href = result.previewUrl;
                 } else {
                     window.location.reload();

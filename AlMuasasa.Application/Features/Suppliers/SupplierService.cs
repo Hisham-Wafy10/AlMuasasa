@@ -133,105 +133,140 @@ namespace AlMuasasa.Application.Features.Suppliers
             var start = startDate ?? DateTime.MinValue;
             var end = endDate ?? DateTime.UtcNow;
 
-            // 1. حساب الرصيد الافتتاحي التاريخي
-            var invBefore = await _context.Invoices
-                .Where(i => i.SupplierId == supplierId && i.InvoiceDate < start && i.Status != InvoiceStatus.Cancelled)
-                .SumAsync(i => i.TotalAmount, cancellationToken);
-
-            var payBefore = await _context.Payments
-                .Where(p => p.SupplierId == supplierId && p.PaymentDate < start)
-                .SumAsync(p => p.Amount, cancellationToken);
-
-            var openingBalance = invBefore - payBefore;
-
-            // 2. جلب الفواتير والمدفوعات داخل الفترة المحددة
-            var invoices = await _context.Invoices
-                .Where(i => i.SupplierId == supplierId && i.InvoiceDate >= start && i.InvoiceDate <= end && i.Status != InvoiceStatus.Cancelled)
-                .OrderBy(i => i.InvoiceDate)
+            // 1. جلب كل فواتير المورد (مشتريات + مرتجعات)
+            var allInvoices = await _context.Invoices
+                .AsNoTracking()
+                .Where(i => i.SupplierId == supplierId && i.Status != InvoiceStatus.Cancelled)
                 .ToListAsync(cancellationToken);
 
-            var payments = await _context.Payments
-                .Where(p => p.SupplierId == supplierId && p.PaymentDate >= start && p.PaymentDate <= end)
-                .OrderBy(p => p.PaymentDate)
+            var returnInvoiceIds = allInvoices
+                .Where(i => i.Type == InvoiceType.Return)
+                .Select(i => i.Id)
+                .ToList();
+
+            // مدفوعات المورد + أي تسوية متسجلة على فاتورة مرتجع (حتى لو مش مربوطة بالمورد مباشرة)
+            var allPayments = await _context.Payments
+                .AsNoTracking()
+                .Where(p => p.SupplierId == supplierId ||
+                            (p.InvoiceId.HasValue && returnInvoiceIds.Contains(p.InvoiceId.Value)))
                 .ToListAsync(cancellationToken);
 
-            var items = new List<SupplierStatementItemDto>();
+            // تاريخ الفاتورة (لو المرتجع InvoiceDate بتاعه فاضي نستخدم CreatedAt)
+            DateTime GetDate(Invoice inv) => inv.InvoiceDate == default ? inv.CreatedAt : inv.InvoiceDate;
+
+            var allItems = new List<SupplierStatementItemDto>();
             var handledPaymentIds = new HashSet<int>();
 
-            // 3. معالجة الفواتير ودمج الدفعات الفورية في الـ Memory
-            foreach (var i in invoices)
+            // 2. بناء سطور كل الفواتير من أول تعامل بنفس المنطق
+            foreach (var i in allInvoices.OrderBy(GetDate))
             {
+                // ===== المرتجعات =====
+                if (i.Type == InvoiceType.Return)
+                {
+                    // المرتجع المسودة لا يؤثر على الحسابات
+                    if (i.Status != InvoiceStatus.Finalized)
+                        continue;
+
+                    var parentInvoice = allInvoices.FirstOrDefault(p => p.Id == i.ParentInvoiceId);
+                    var isCreditReturn = parentInvoice?.PaymentType == PaymentType.Credit;
+
+                    // أي Payment على فاتورة المرتجع هو تسوية داخلية مش سداد جديد
+                    var returnPayments = allPayments.Where(p => p.InvoiceId == i.Id).ToList();
+                    foreach (var rp in returnPayments) handledPaymentIds.Add(rp.Id);
+
+                    decimal paidAmount;
+                    decimal remainingAmount;
+
+                    if (!isCreditReturn)
+                    {
+                        // فاتورة نقدية: المرتجع بينقص الإجمالي والمدفوع بنفس القيمة، والمتبقي صفر
+                        paidAmount = -i.TotalAmount;
+                        remainingAmount = 0;
+                    }
+                    else
+                    {
+                        // فاتورة آجلة: الجزء اللي اتخصم من مديونيتي = قيمة الـ Payment التسوية (لو موجود)
+                        // وإلا المرتجع كله اتخصم من المديونية
+                        var offsetAgainstDebt = returnPayments.Any()
+                            ? returnPayments.Sum(p => p.Amount)
+                            : i.TotalAmount;
+
+                        var refundedCash = i.TotalAmount - offsetAgainstDebt; // الزيادة اللي المورد رجّعها نقدي
+
+                        paidAmount = -refundedCash;
+                        remainingAmount = -offsetAgainstDebt;
+                    }
+
+                    allItems.Add(new SupplierStatementItemDto
+                    {
+                        Date = GetDate(i),
+                        Type = "Return",
+                        Reference = (long?)i.Id,
+                        Description = $"مرتجع مشتريات رقم {i.Id}",
+                        TotalAmount = -i.TotalAmount,
+                        PaidAmount = paidAmount,
+                        RemainingAmount = remainingAmount,
+                        Debit = -i.TotalAmount,
+                        Credit = paidAmount,
+                        Notes = i.Notes
+                    });
+                    continue;
+                }
+
+                // ===== فواتير المشتريات فقط =====
+                if (i.Type != InvoiceType.Purchase)
+                    continue;
+
                 if (i.PaymentType == PaymentType.Cash)
                 {
-                    items.Add(new SupplierStatementItemDto
+                    allItems.Add(new SupplierStatementItemDto
                     {
-                        Date = i.InvoiceDate,
+                        Date = GetDate(i),
                         Type = "Invoice",
-                        Reference = i.Id,
-                        Description = $"فاتورة مشتريات نقدية رقم {i.Id}", 
+                        Reference = (long?)i.Id,
+                        Description = $"فاتورة مشتريات نقدية رقم {i.Id}",
                         TotalAmount = i.TotalAmount,
-                        PaidAmount = i.TotalAmount, // في الكاش المدفوع هو الإجمالي بالكامل
+                        PaidAmount = i.TotalAmount,
                         RemainingAmount = 0,
                         Debit = i.TotalAmount,
                         Credit = i.TotalAmount,
                         Notes = $"فاتورة {i.Type}"
                     });
 
-                    var cashPayments = payments.Where(p => p.InvoiceId == i.Id).Select(p => p.Id);
-                    foreach (var pId in cashPayments)
-                    {
+                    foreach (var pId in allPayments.Where(p => p.InvoiceId == i.Id).Select(p => p.Id))
                         handledPaymentIds.Add(pId);
-                    }
                 }
                 else
                 {
-                    var sameDayPayment = payments.FirstOrDefault(p => p.InvoiceId == i.Id
-                                                                   && !handledPaymentIds.Contains(p.Id));
+                    var sameDayPayment = allPayments.FirstOrDefault(p => p.InvoiceId == i.Id && !handledPaymentIds.Contains(p.Id));
+                    var paid = sameDayPayment?.Amount ?? 0;
+
+                    allItems.Add(new SupplierStatementItemDto
+                    {
+                        Date = GetDate(i),
+                        Type = "Invoice",
+                        Reference = (long?)i.Id,
+                        Description = $"فاتورة مشتريات آجلة رقم {i.Id}",
+                        TotalAmount = i.TotalAmount,
+                        PaidAmount = paid,
+                        RemainingAmount = i.TotalAmount - paid,
+                        Debit = i.TotalAmount,
+                        Credit = paid,
+                        Notes = $"فاتورة {i.Type}"
+                    });
 
                     if (sameDayPayment != null)
-                    {
-                        items.Add(new SupplierStatementItemDto
-                        {
-                            Date = i.InvoiceDate,
-                            Type = "Invoice",
-                            Reference = (long?)i.Id,
-                            Description = $"فاتورة مشتريات آجلة رقم {i.Id}",
-                            TotalAmount = i.TotalAmount,
-                            PaidAmount = sameDayPayment.Amount,
-                            RemainingAmount = i.TotalAmount - sameDayPayment.Amount,
-                            Debit = i.TotalAmount,
-                            Credit = sameDayPayment.Amount,
-                            Notes = $"فاتورة {i.Type}"
-                        });
-
                         handledPaymentIds.Add(sameDayPayment.Id);
-                    }
-                    else
-                    {
-                        items.Add(new SupplierStatementItemDto
-                        {
-                            Date = i.InvoiceDate,
-                            Type = "Invoice",
-                            Reference = (long?)i.Id,
-                            Description = $"فاتورة مشتريات آجلة رقم {i.Id}",
-                            TotalAmount = i.TotalAmount,
-                            PaidAmount = 0,
-                            RemainingAmount = i.TotalAmount,
-                            Debit = i.TotalAmount,
-                            Credit = 0,
-                            Notes = $"فاتورة {i.Type}"
-                        });
-                    }
                 }
             }
 
-            // 4. معالجة السدادات اللاحقة
-            foreach (var p in payments)
+            // 3. السدادات اللاحقة (اللي مش متسجلة جوه سطر فاتورة أو مرتجع)
+            foreach (var p in allPayments)
             {
                 if (handledPaymentIds.Contains(p.Id))
                     continue;
 
-                items.Add(new SupplierStatementItemDto
+                allItems.Add(new SupplierStatementItemDto
                 {
                     Date = p.PaymentDate,
                     Type = "Payment",
@@ -247,10 +282,14 @@ namespace AlMuasasa.Application.Features.Suppliers
                 });
             }
 
-            // 5. ترتيب الحركات تاريخياً وحساب الرصيد التراكمي المتحرك
-            items = items
-                .OrderBy(item => item.Date)
-                .ThenBy(item => item.Type == "Invoice" ? 0 : 1)
+            // 4. الرصيد الافتتاحي = صافي كل السطور قبل تاريخ البداية
+            var openingBalance = allItems.Where(x => x.Date < start).Sum(x => x.Debit - x.Credit);
+
+            // 5. سطور الفترة + ترتيب زمني + رصيد تراكمي
+            var items = allItems
+                .Where(x => x.Date >= start && x.Date <= end)
+                .OrderBy(x => x.Date)
+                .ThenBy(x => x.Type == "Invoice" ? 0 : 1) // الفاتورة قبل السداد/المرتجع في نفس اليوم
                 .ToList();
 
             var runningBalance = openingBalance;
@@ -260,9 +299,6 @@ namespace AlMuasasa.Application.Features.Suppliers
                 item.RunningBalance = runningBalance;
             }
 
-            var totalDebit = items.Sum(i => i.Debit);
-            var totalCredit = items.Sum(i => i.Credit);
-
             return new SupplierAccountStatementDto
             {
                 SupplierId = supplier.Id,
@@ -271,11 +307,12 @@ namespace AlMuasasa.Application.Features.Suppliers
                 StartDate = startDate,
                 EndDate = endDate,
                 OpeningBalance = openingBalance,
-                TotalDebit = totalDebit,
-                TotalCredit = totalCredit,
+                TotalDebit = items.Sum(x => x.Debit),
+                TotalCredit = items.Sum(x => x.Credit),
                 ClosingBalance = runningBalance,
                 Items = items
             };
         }
+
     }
 }

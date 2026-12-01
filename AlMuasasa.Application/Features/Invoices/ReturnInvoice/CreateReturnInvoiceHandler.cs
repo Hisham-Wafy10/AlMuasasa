@@ -215,6 +215,29 @@ namespace AlMuasasa.Application.Features.Invoices.ReturnInvoice
             decimal returnAmount = returnInvoice.TotalAmount;
             decimal remainingDebt = parentInvoice.RemainingAmount;
 
+            if (parentInvoice.Type == InvoiceType.Sales &&
+                parentInvoice.PaymentType == PaymentType.Credit &&
+                parentInvoice.CustomerId.HasValue)
+            {
+                var customer = await _uow.Customers.GetByIdAsync(parentInvoice.CustomerId.Value, cancellationToken);
+                if (customer is not null)
+                {
+                    customer.CurrentDebt -= Math.Min(returnAmount, Math.Max(remainingDebt, 0m));
+                    _uow.Customers.Update(customer);
+                }
+            }
+            else if (parentInvoice.Type == InvoiceType.Purchase &&
+                     parentInvoice.PaymentType == PaymentType.Credit &&
+                     parentInvoice.SupplierId.HasValue)
+            {
+                var supplier = await _uow.Suppliers.GetByIdAsync(parentInvoice.SupplierId.Value, cancellationToken);
+                if (supplier is not null)
+                {
+                    supplier.CurrentBalance += Math.Min(returnAmount, Math.Max(remainingDebt, 0m));
+                    _uow.Suppliers.Update(supplier);
+                }
+            }
+
             if (parentInvoice.PaymentType == PaymentType.Cash)
             {
                 if (parentInvoice.Type == InvoiceType.Sales)
@@ -240,7 +263,8 @@ namespace AlMuasasa.Application.Features.Invoices.ReturnInvoice
                     var payment = new Payment
                     {
                         Invoice = returnInvoice,
-                        CustomerId = parentInvoice.CustomerId ?? 0,
+                        CustomerId = parentInvoice.Type == InvoiceType.Sales ? parentInvoice.CustomerId : null,
+                        SupplierId = parentInvoice.Type == InvoiceType.Purchase ? parentInvoice.SupplierId : null,
                         Amount = remainingDebt,
                         PaymentDate = DateTime.UtcNow,
                         PaymentMethod = "Cash",

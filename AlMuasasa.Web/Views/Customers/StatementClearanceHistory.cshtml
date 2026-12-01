@@ -1,0 +1,53 @@
+@model IReadOnlyList<AlMuasasa.Application.Features.Customers.CustomerStatementClearanceDto>
+
+@{
+    ViewData["Title"] = "سجل تصفيات الحساب";
+    var customerId = (int)ViewBag.CustomerId;
+    var customerName = (string)ViewBag.CustomerName;
+}
+
+<div class="container py-4">
+    <div class="card shadow">
+        <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
+            <h5 class="mb-0">سجل تصفيات حساب: @customerName</h5>
+            <a asp-action="AccountStatement" asp-route-id="@customerId" class="btn btn-light btn-sm">العودة لكشف الحساب الحالي</a>
+        </div>
+        <div class="card-body">
+            @if (Model.Count == 0)
+            {
+                <div class="alert alert-info mb-0">لا توجد تصفيات سابقة لهذا العميل.</div>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-bordered table-striped align-middle">
+                        <thead class="table-dark">
+                            <tr>
+                                <th>تاريخ التصفية</th>
+                                <th>بداية الفترة</th>
+                                <th>نهاية الفترة</th>
+                                <th>الرصيد عند التصفية</th>
+                                <th>الكشف</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var clearance in Model)
+                            {
+                                <tr>
+                                    <td>@clearance.Date.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
+                                    <td>@(clearance.PreviousClearanceDate?.ToLocalTime().ToString("dd/MM/yyyy HH:mm") ?? "بداية التعامل")</td>
+                                    <td>@clearance.Date.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
+                                    <td>0.00</td>
+                                    <td>
+                                        <a asp-action="AccountStatement" asp-route-id="@customerId" asp-route-clearanceId="@clearance.Id" class="btn btn-sm btn-outline-primary">عرض كشف الفترة</a>
+                                        <a target="_blank" asp-action="AccountStatementPrint" asp-route-id="@customerId" asp-route-clearanceId="@clearance.Id" class="btn btn-sm btn-outline-secondary">طباعة</a>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+</div>

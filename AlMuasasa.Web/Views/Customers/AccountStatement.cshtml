@@ -9,11 +9,27 @@
         <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
             <h5 class="mb-0">كشف حساب: @Model.CustomerName</h5>
             <!-- زر الطباعة يفتح في صفحة جديدة ويمرر الـ ID وأي تواريخ إن وجدت -->
-            <a target="_blank" href="@Url.Action("AccountStatementPrint", new { id = Model.CustomerId, startDate = Model.StartDate, endDate = Model.EndDate })" class="btn btn-light btn-sm fw-bold shadow-sm">
-                🖨️ طباعة الكشف
-            </a>
+            <div class="d-flex gap-2">
+                <a target="_blank" href="@Url.Action("AccountStatementPrint", new { id = Model.CustomerId, startDate = Model.StartDate, endDate = Model.EndDate, clearanceId = Model.ClearanceId })" class="btn btn-light btn-sm fw-bold shadow-sm">
+                    🖨️ طباعة الكشف
+                </a>
+                <form asp-action="SettleAccountStatement" method="post" class="d-inline" onsubmit="return confirm('هل تريد تصفية الحساب؟ يجب أن يكون الرصيد صفرًا.');">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="id" value="@Model.CustomerId" />
+                    <button type="submit" class="btn btn-warning btn-sm fw-bold shadow-sm">تصفية الحساب</button>
+                </form>
+                <a asp-action="StatementClearanceHistory" asp-route-id="@Model.CustomerId" class="btn btn-outline-light btn-sm fw-bold shadow-sm">السجل</a>
+            </div>
         </div>
         <div class="card-body">
+            @if (TempData["Success"] is string successMessage)
+            {
+                <div class="alert alert-success">@successMessage</div>
+            }
+            @if (TempData["Error"] is string errorMessage)
+            {
+                <div class="alert alert-danger">@errorMessage</div>
+            }
             <form method="get" class="row g-3 mb-4">
                 <input type="hidden" name="id" value="@Model.CustomerId" />
                 

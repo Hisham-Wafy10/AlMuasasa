@@ -6,6 +6,7 @@ namespace AlMuasasa.Web.Models.Customers
     public class AccountStatementViewModel
     {
         public int CustomerId { get; set; }
+        public int? ClearanceId { get; set; }
         public string CustomerName { get; set; } = null!;
         public decimal CurrentBalance { get; set; }
         public DateTime? StartDate { get; set; }

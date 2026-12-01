@@ -11,7 +11,7 @@
     <WebStackScaffolding_IsReferencingScriptLibrariesSelected>False</WebStackScaffolding_IsReferencingScriptLibrariesSelected>
     <WebStackScaffolding_LayoutPageFile />
     <ActiveDebugProfile>AlMuasasa.Web</ActiveDebugProfile>
-    <NameOfLastUsedPublishProfile>FolderProfile3</NameOfLastUsedPublishProfile>
+    <NameOfLastUsedPublishProfile>C:\Update\AlMuasasa.Web\Properties\PublishProfiles\site74884-WebDeploy.pubxml</NameOfLastUsedPublishProfile>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|AnyCPU'">
     <DebuggerFlavor>ProjectDebugger</DebuggerFlavor>
